@@ -112,7 +112,8 @@ def plot(lat, wind, hub, deg, paths, label, path_png):
     ax1.set_xlabel("east (m)"); ax1.set_ylabel("north (m)")
     ax1.set_title(f"Top view, horizontal wind speed at {z0:g} m (dashed: inflated obstacles)\n{label}", fontsize=10)
     ax1.legend(loc="lower left", fontsize=9)
-    fig.colorbar(im, ax=ax1, shrink=0.7, label="horizontal wind speed (m/s)")
+    cbar = fig.colorbar(im, ax=ax1, shrink=0.7, label="horizontal wind speed (m/s)")
+    cbar.ax.set_ylim(0, vmax)   # the colormap spans 1.6 x vmax only to keep the darkest blues off the map
     ax2.pcolormesh(XZ, ZZ, Ss, cmap="Blues", vmin=0, vmax=1.6 * vmax, shading="auto")
     ax2.contour(XZ, ZZ, side_block, levels=[0.5], colors="#555555", linewidths=1, linestyles="--")
     half = ROTOR_DIAMETER / 2 * abs(np.array([0.0, 1.0]) @ np.array([-ex[1], ex[0]]))   # disc seen in y = 0 plane
