@@ -12,7 +12,6 @@ Develop a simulation environment for training and validating autonomous drones i
 ### Terrain and Buildings
 
 Geographical data sources:
-- [Niigata building benchmark](scenes/buildings/inputs.json)
 - Flat-ground SWiFT turbine benchmark; see [wind study](scenes/README.md).
 - DLR building geometry.
 
@@ -97,13 +96,13 @@ Therefore, simplify geometry for CFD while retaining relevant details for RF pro
 **Long-term objective:** Integrate CFD wind fields, RF propagation maps, and autonomous mission planning into a digital twin for energy-aware drone navigation in complex environments.
 
 
-## Buildings and turbine work
+## Turbine work
 
-The wind-map cost and accuracy study is in `scenes/`:
+The wind lookup and energy comparison are in `scenes/`. The Niigata scene was removed in favour of a real-district scene still to be added.
 
-- [Query the Niigata and SWiFT wind table](scenes/README.md#query-a-coupled-wind-field) at a fixed position and inflow direction.
-- [Study explanation and results](scenes/README.md): what was done, implementation choices, limitations and next steps.
-- [Open the simulations in 3D](scenes/review-export/Open3D.command): interactive ParaView views of the coupled building/turbine flow and the isolated turbine.
+- [Query the SWiFT turbine wind table](scenes/README.md#turbine-only-wind-lookup-and-energy-comparison) at a position, speed and inflow direction.
+- [Study explanation and results](scenes/README.md): what was done, implementation choices and limitations.
+- [Open the turbine simulation in 3D](scenes/review-export/Open3D.command): interactive ParaView view of the isolated turbine.
 - [Cases and evidence](scenes/): preparation scripts, numerical checks and recorded metrics.
 
 ## DLR work

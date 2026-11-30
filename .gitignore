@@ -1,7 +1,5 @@
 # Private data, old reports and temporary outputs stay outside version control.
 /local/
-/FröttmaningFreimann/scene/raw/
-/FröttmaningFreimann/scene/rebuild/
 .venv*/
 __pycache__/
 *.py[cod]
@@ -9,7 +7,6 @@ __pycache__/
 *.qgz~
 *.gpkg-wal
 *.gpkg-shm
-/FröttmaningFreimann/runs/
 /docs/
 /tmp/
 # OpenFOAM generated outputs (regenerate with DLR/windCase/Allrun.noturbine)
@@ -44,5 +41,3 @@ __pycache__/
 /scenes/*/results/**/*.npz
 /scenes/*/results/**/matched_mean_bins.csv
 /scenes/review-export/.qa/
-
-/scenes/local/

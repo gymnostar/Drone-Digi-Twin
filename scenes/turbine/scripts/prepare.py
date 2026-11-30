@@ -25,28 +25,14 @@ def rotor_coefficients(raw, uref):
     return tuple(low[i] + fraction*(high[i]-low[i]) for i in [4, 5])
 
 
-def main(name='baseline-v2', level=2, iterations=600, empty=False, base=13.5, scheme='upwind', closure='kEpsilon', source_level=None, poc_role=None, uhub=None, roughness=None, condition_role='development', enlarged_domain=False, strict_stopping=False, ground_band=False):
+def main(name='baseline-v2', level=2, iterations=600, empty=False, base=13.5, scheme='upwind', closure='kEpsilon', source_level=None, uhub=None, roughness=None, enlarged_domain=False, ground_band=False):
     started = time.perf_counter()
     if Path(name).name != name or name in {'.', '..'}:
         raise ValueError('Run name must be one directory name.')
-    protocol = None
-    if poc_role is not None:
-        protocol_path = ROOT.parent / 'poc-protocol.json'
-        protocol = json.loads(protocol_path.read_text())
-        if closure != protocol['common_toy_closure']['model']:
-            raise ValueError('POC role must use the frozen common toy closure.')
-        if source_level != 4 or base != 13.5:
-            raise ValueError('POC comparisons require the common13.5m base and fixed D/32 source box.')
-        if not 1 <= iterations <= 2000:
-            raise ValueError('POC solve limit is1..2000 iterations within the stage time cap.')
-        if uhub is None or roughness is None:
-            raise ValueError('POC cases require explicit hub speed and roughness.')
     if uhub is not None and (not math.isfinite(uhub) or uhub <= 0):
         raise ValueError('Hub speed must be finite and positive.')
     if roughness is not None and (not math.isfinite(roughness) or roughness <= 0):
         raise ValueError('Roughness must be finite and positive.')
-    if ground_band and poc_role is not None:
-        raise ValueError('POC cases keep their own fixed ground band.')
     if source_level is not None and source_level < level:
         raise ValueError('Fixed source refinement must be at least the wake level.')
     raw = ROOT / 'data/raw'
@@ -91,23 +77,6 @@ def main(name='baseline-v2', level=2, iterations=600, empty=False, base=13.5, sc
                                   restriction='No calibration/generalization claim; reserve date groups for any later fitting.'))
     params['domain_bounds_m'] = [[-270,-270,0],[540,270,270]] if enlarged_domain else [[-135,-135,0],[405,135,162]]
     params['data_split'].update(current_population_role='DEVELOPMENT', restriction='All six measured periods have entered method selection; historical date groups are exploratory, not a confirmatory holdout.')
-    if protocol is not None:
-        params['poc_study'] = dict(role=poc_role, protocol_revision=protocol['revision'],
-            protocol_sha256=hashlib.sha256(protocol_path.read_bytes()).hexdigest(),
-            condition_role=condition_role,
-            max_cells=protocol['resources']['cheap_target_max_cells' if poc_role == 'cheap' else 'reference_max_cells'],
-            max_mesh_seconds=60*protocol['resources']['max_mesh_minutes'],
-            max_solve_seconds=60*protocol['resources']['max_solve_minutes'],
-            residual_control=protocol['convergence'][('reference' if strict_stopping else poc_role)+'_residual_control'],
-            stopping_recipe='reference-strict' if strict_stopping else poc_role,
-            observation_comparison_eligible=abs(uref-8.7)<1e-10 and abs(z0-hub/math.expm1(8.7*kappa/.45))<1e-5,
-            reference_kind='Checked numerical RANS reference; not physical truth')
-        support = dict(base_cell_m=base, grid_origin_m=[-135,-135,0],
-            box_min_m=[-6.75,-20.25,6.75], box_max_m=[6.75,20.25,60.75],
-            refinement_level=source_level, cell_m=base/2**source_level,
-            cylinder_p1_m=[-3.375,0,hub], cylinder_p2_m=[3.375,0,hub], radius_m=D/2)
-        params['force_support'] = dict(**support, configuration_sha256=hashlib.sha256(json.dumps(support,sort_keys=True).encode()).hexdigest(),
-            proof_scope='Same axis-aligned base lattice and source refinement box; selected source count and uniform refinement level must also be checked after meshing.')
     (case / 'parameters.json').write_text(json.dumps(params, indent=2)+'\n')
     def put(rel, kind, obj, text):
         (case / rel).write_text(foam(kind, obj, text))
@@ -141,13 +110,6 @@ mergePatchPairs ();
                         if source_level is not None else '')
     support_refinement = (f'sourceSupport {{mode inside; levels ((1e15 {source_level}));}}'
                           if source_level is not None else '')
-    if protocol is not None:
-        # A common near-ground band controls the already identified cellPoint/wall artifact.
-        support_geometry += ' groundSupport {type searchableBox; min (-40.5 -54 0); max (189 54 6.75);}'
-        support_refinement += ' groundSupport {mode inside; levels ((1e15 3));}'
-        params['poc_study']['fixed_ground_band'] = dict(min_m=[-40.5,-54,0],max_m=[189,54,6.75],refinement_level=3,
-            reason='Prespecified common near-ground resolution, independent of surrounding wake level; not fitted to observations.')
-        (case/'parameters.json').write_text(json.dumps(params,indent=2)+'\n')
     if ground_band:
         # Whole-domain near-ground refinement: the first cells are small enough that
         # cellPoint's linear ramp to the wall value stays below about 1 m.
@@ -204,7 +166,7 @@ rotor
         'transportModel Newtonian;\nnu [0 2 -1 0 0 0 0] 1.5e-5;')
     put('constant/turbulenceProperties', 'dictionary', 'turbulenceProperties',
         f'simulationType RAS;\nRAS {{RASModel {closure}; turbulence on; printCoeffs on;}}')
-    if closure != 'kEpsilon' and protocol is None:
+    if closure != 'kEpsilon':
         params['sensitivity'] = dict(
             kind='unfitted stock closure sensitivity', changed_property='RASModel',
             baseline_model='kEpsilon', tested_model=closure,
@@ -259,13 +221,6 @@ solvers {
 SIMPLE {nNonOrthogonalCorrectors 1; residualControl {p 1e-5; U 1e-5; k 1e-5; epsilon 1e-5;}}
 relaxationFactors {fields {p .3;} equations {U .7; k .7; epsilon .7;}}
 ''')
-    if protocol is not None:
-        path = case / 'system/fvSolution'
-        old = 'residualControl {p 1e-5; U 1e-5; k 1e-5; epsilon 1e-5;}'
-        limits = params['poc_study']['residual_control']
-        new = 'residualControl {'+' '.join(f'{key} {value:.12g};' for key,value in limits.items())+'}'
-        assert old in path.read_text()
-        path.write_text(path.read_text().replace(old,new))
     put('system/decomposeParDict', 'dictionary', 'decomposeParDict',
         'numberOfSubdomains 3;\nmethod scotch;')
     cloud = []
@@ -287,7 +242,7 @@ type sets; libs (sampling); interpolationScheme cellPoint; setFormat raw;
 fields (U); sets {
 lookup {type cloud; axis xyz; points (
 '''+'\n'.join(lookup)+');}\ninflow {type cloud; axis xyz; points (\n'+'\n'.join(inflow)+');}\n}')
-    write_every = 2000 if protocol is not None else 200
+    write_every = 200
     put('system/controlDict', 'dictionary', 'controlDict', f'''
 application simpleFoam; startFrom startTime; startTime 0; stopAt endTime;
 endTime {iterations}; deltaT 1; writeControl timeStep; writeInterval {write_every};
@@ -303,19 +258,6 @@ functions
  operation sum; fields (phi); writeControl timeStep; writeInterval 1; writeFields false;}}
 }}
 ''')
-    if protocol is not None:
-        regions = {
-            'wakeROI': [(27+3.375*i,-40.5+3.375*j,1.6875+3.375*iz) for i in range(33) for j in range(25) for iz in range(24)],
-            'background': [(-128.25+13.5*i,-128.25+13.5*j,6.75+13.5*iz) for i in range(40) for j in range(20) for iz in range(12)],
-        }
-        body = 'type sets; libs (sampling); interpolationScheme cellPoint; setFormat raw; fields (U k); sets {\n'
-        for key,points in regions.items():
-            body += key+' {type cloud; axis xyz; points (\n'
-            body += '\n'.join(f'({x:g} {y:g} {z:g})' for x,y,z in points)+');}\n'
-        body += '}\n'
-        put('system/sampleStudy','dictionary','sampleStudy',body)
-        params['poc_study']['query_regions'] = {key:dict(points=len(points),definition='Fixed common native cellPoint query coordinates; no extrapolation or moved points') for key,points in regions.items()}
-        (case/'parameters.json').write_text(json.dumps(params,indent=2)+'\n')
     (case/'cost.prepare.json').write_text(json.dumps(dict(stage='prepare',elapsed_wall_seconds=time.perf_counter()-started,
         timing_scope='Pinned source verification and complete case/query dictionary preparation; source acquisition excluded.'),indent=2)+'\n')
     (case / 'swift.foam').touch()
@@ -332,13 +274,10 @@ if __name__ == '__main__':
     p.add_argument('--scheme', default='upwind', choices=['upwind','linearUpwind'])
     p.add_argument('--closure', default='kEpsilon', choices=['kEpsilon','realizableKE'])
     p.add_argument('--source-level', type=int, choices=[2,3,4], help='Fixed rotor/source refinement independent of surrounding wake level')
-    p.add_argument('--poc-role', choices=['cheap','reference'])
-    p.add_argument('--strict-stopping', action='store_true')
     p.add_argument('--enlarged-domain', action='store_true')
     p.add_argument('--ground-band', action='store_true', help='Whole-domain near-ground refinement (level 3 to 6.75 m, level 2 to 13.5 m)')
     p.add_argument('--uhub', type=float)
     p.add_argument('--roughness', type=float)
-    p.add_argument('--condition-role', default='development', choices=['development','numerical-holdout'])
     args = p.parse_args()
     main(args.name, args.level, args.iterations, args.empty, args.base, args.scheme, args.closure, args.source_level,
-         args.poc_role, args.uhub, args.roughness, args.condition_role, args.enlarged_domain, args.strict_stopping, args.ground_band)
+         args.uhub, args.roughness, args.enlarged_domain, args.ground_band)
