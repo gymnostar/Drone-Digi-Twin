@@ -40,4 +40,3 @@ __pycache__/
 /scenes/*/results/**/samples.json
 /scenes/*/results/**/*.npz
 /scenes/*/results/**/matched_mean_bins.csv
-/scenes/review-export/.qa/

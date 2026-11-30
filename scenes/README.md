@@ -1,8 +1,8 @@
-# Turbine wind study
+# Wind scenes
 
-**Question:** can we generate wind maps cheaply enough for drone energy planning? The pipeline is geometry → mesh → solve → wind map → planner. The Niigata building scene was removed because its wind-tunnel data exists only at 2 m, well below flight height; it will be replaced by a real-district scene still to be added. What remains is the isolated SWiFT V27 turbine, its wind lookup and the planner.
+**Question:** can we generate wind maps cheaply enough for drone energy planning? The pipeline is geometry → mesh → solve → wind map → planner. There are two scenes: the isolated SWiFT V27 turbine, whose wake was measured by lidar, and Hamburg HafenCity, a real district measured in a wind tunnel. The plan is to place the validated turbine upstream of HafenCity, so a drone flies through buildings and a wake in one scene. The earlier Niigata scene was removed because its wind-tunnel data exists only at 2 m, well below flight height.
 
-Errors compare calculations with a numerical reference or lidar, **not with real wind at flight height**. These are research results, not flight-safety or physical-validation claims.
+Errors compare calculations with lidar or wind-tunnel measurements, **not with real wind at flight height**. These are research results, not flight-safety or physical-validation claims.
 
 ## Turbine-only wind lookup and energy comparison
 
@@ -51,21 +51,26 @@ The value of the wind map is the saving of the wind-aware plan over the still-ai
 
 Results are in `planner/results/`: one row per case in `comparison.csv`, the tables in `summary.json`, and one path figure in `paths.png`.
 
+## HafenCity building scene
+
+The EWTL wind tunnel (Universität Hamburg) measured a 1:500 model of HafenCity: 173 points of horizontal wind speed and direction at 25 stations, 3–75 m above the quays, for wind from 110°. The inflow matches Hamburg's 280 m weather mast. Data: Gronemeier et al. 2021, GMD 14:3317, [doi:10.25835/0015082](https://doi.org/10.25835/0015082), CC BY 3.0. It is the only open dataset found with wind speed and direction inside a real district at drone heights.
+
+- **Data:** download the wind-tunnel measurement and simulation-input zips into `hafencity/data/raw/`; the unzip commands are in `hafencity/scripts/prepare.py`. Both folders are ignored by Git.
+- **Geometry:** built from the published PALM static driver, whose buildings match the tunnel model. Today's Hamburg city model would not, because the district has been rebuilt since.
+- **Run:** `prepare.py`, then `run.py mesh|solve|sample --name <run>`, then `evaluate.py`, all in `hafencity/scripts/`. The coarse run `ref1` has 1.18 M cells and takes about 10 minutes on 8 CPUs.
+
+| `ref1`, speed divided by the speed at 50 m upstream | RMSE | Bias | Hit rate | Mean direction error |
+|---|---|---|---|---|
+| All 173 points | 0.081 | −0.026 | 88% | 4.1° |
+| Below 25 m (73) | 0.116 | −0.068 | 73% | 7.3° |
+| 25 m and above (100) | 0.040 | +0.005 | 100% | 1.8° |
+
+- Above the roofs the CFD matches the tunnel closely. At 3 and 10 m it is too slow by about 0.1 of the reference speed, because 4–8 m cells cannot resolve the street canyons.
+- There is no mesh-independence study yet, and only one wind direction is published.
+- Normalising by the tunnel's own reference (0.97 of the speed at 50 m) gives RMSE 0.087. Both are in `hafencity/results/ref1/metrics.json`, with `scatter.png` and `profiles.png`.
+
 ## Model choices
 
-- **OpenFOAM v2306, steady RANS** with one realizableKE closure (the model of unresolved turbulent mixing), chosen from turbine development evidence.
+- **OpenFOAM v2306, steady RANS** with the realizable k-epsilon closure (the model of unresolved turbulent mixing) in both scenes.
 - **Turbine:** an actuator disk (27 m rotor, 32.1 m hub) slows the air without moving blades, using locked v3 rotor curves. Tower and nacelle drag, swirl and tilt are omitted.
-
-## Checks against measurements
-
-- **SWiFT lidar:** the initial standard-k–epsilon wake RMSE is about 1.11 m/s. Those periods were already used in development. [Plot](turbine/check-swift-wake.png)
-
-## Open the results
-
-```sh
-scenes/review-export/Open3D.command turbine-reference
-```
-
-`turbine-reference` is the isolated turbine on the finer wake mesh. The scene is a `.vtu` (mesh and fields) plus a `.pvsm` (saved view); in ParaView, use **File → Load State**. All colours use 0–12 m/s. Opening a view runs no simulation.
-
-Start with **Ground**, **Rotor source marker** and **Velocity at rotor height** visible. Use **Vertical wake section** for a side view and **Flow paths** for mean-flow direction. Keep **Saved CFD volume** hidden. Slices and paths are views of one steady field, not extra simulations or drone routes. The turbine's x axis points downstream.
+- **Turbine mesh:** an earlier three-mesh check (46k, 155k and 302k cells) changed the lidar wake error by about 0.01 m/s, so the level-2 wake cells (about 3.4 m) are kept.
