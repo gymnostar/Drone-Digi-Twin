@@ -904,8 +904,8 @@
       ],
       "figure_case": {
         "pair": "B",
-        "from_deg": 90,
-        "hub_speed": 8.7,
+        "from_deg": 0,
+        "hub_speed": 11.0,
         "leg": "A->B",
         "drag_scale": 1.0
       },
@@ -914,7 +914,7 @@
         "B": "60 m south of the tower, clear of the inflated rotor"
       }
     },
-    "planner_commit": "1d3dfa5e58137530144ce23714c1a28ee776daa9",
+    "planner_commit": "fea114def3c1a654ed07234669f23301d0bc6234",
     "wind_source": "CFD (scenes/turbine/lookup.py SwiftWind)",
     "lookup_meta": [
       {
@@ -971,17 +971,17 @@
     "heuristic": "straight-line distance x min J/m over all edges in this wind (admissible, consistent)",
     "shortcutting": "greedy line of sight; accepted only if collision-free and not costlier in the path's own objective (length for shortest, energy for still/aware)"
   },
-  "runtime_s": 232.7,
+  "runtime_s": 236.5,
   "figure_case": {
     "pair": "B",
-    "from_deg": 90,
-    "hub_speed": 8.7,
+    "from_deg": 0,
+    "hub_speed": 11.0,
     "leg": "A->B",
     "drag_scale": 1.0,
     "battery_Wh": {
-      "short": 2.9158893216177333,
-      "still": 2.9158893216177333,
-      "aware": 2.9158893216177333
+      "short": 2.420388018097587,
+      "still": 2.420388018097587,
+      "aware": 2.420388018097587
     }
   }
 }
