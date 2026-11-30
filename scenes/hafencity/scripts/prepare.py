@@ -176,8 +176,10 @@ writeFlags (); mergeTolerance 1e-6;
         'transportModel Newtonian;\nnu [0 2 -1 0 0 0 0] 1.5e-5;')
     put('constant/turbulenceProperties', 'dictionary', 'turbulenceProperties',
         'simulationType RAS;\nRAS {RASModel realizableKE; turbulence on; printCoeffs on;}')
+    # Inlet faces below the displacement height would take the log of a negative number (finest mesh only).
+    # There d becomes the face height, so the profile gives zero wind; faces above d keep the fitted profile.
     abl = (f'flowDir (1 0 0); zDir (0 0 1); Uref {UREF}; Zref {ZREF}; z0 uniform {Z0}; '
-           f'zGround uniform 0; d uniform {d:.6g};')
+           f'zGround uniform 0; d {{type expression; expression #{{ min({d:.6g}, pos().z()) #}};}}')
     walls = lambda extra: f'upstream {{{extra[0]}}} ground {{{extra[1]}}} city {{{extra[2]}}}'
     slip = 'sides {type slip;} top {type slip;}'
     zg = 'zeroGradient'
