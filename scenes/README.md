@@ -25,14 +25,14 @@ The Niigata scene has no measured wind at flight height, so drone energy work us
 .venv/bin/python scenes/turbine/lookup.py query 0 0 -100 32.1 --speed 8.7
 ```
 
-The arguments are the direction the wind comes **from** (degrees), then metres east, north and above the ground, with the tower base at the origin. The query above reports wind blowing south at about 7.5 m/s, inside the wake 100 m downwind.
+The arguments are the direction the wind comes **from** (degrees), then metres east, north and above the ground, with the tower base at the origin. The query above reports wind blowing south at about 6.6 m/s, inside the wake 100 m downwind.
 
 - **Speeds:** three runs at 6, 8.7 and 11 m/s. Speeds in between are interpolated linearly and have not been checked. 11 m/s is the top of the rotor table.
-- **Mesh:** level 2 (about 3.4 m cells in the wake), plus 1.7 m cells below 6.75 m height. The grid has 275k cells and solves in about 40 s.
-- **Near-ground accuracy:** the upstream profile is within 0.6% of the log law at 5, 10 and 20 m. Values below about 2.5 m are still too slow.
+- **Mesh and closure:** level 2 (about 3.4 m cells in the wake), plus 1.7 m cells below 6.75 m height, with the realizable k-epsilon turbulence model. The grid has 275k cells and solves in about 45 s.
+- **Near-ground accuracy:** the upstream profile is within 0.5% of the log law at 5, 10 and 20 m. Values below about 2.5 m are still too slow.
 - **Outside the CFD box:** the box is 135 m upstream, 405 m downstream and 135 m to each side. Outside it, the lookup returns the undisturbed inflow profile and status 1.
-- **Lidar check:** at 8.7 m/s the wake error is 1.12 m/s RMSE, and the simulated wake is too fast by 0.70 m/s. The 6 and 11 m/s fields have no measurement check.
-- **Rebuild:** run `turbine/scripts/prepare.py --level 2 --ground-band --roughness 0.011591889764160765 --uhub <V>`, then the `mesh`, `solve`, `sample` and `lookup` stages of `run.py`, then `export_lookup.py`.
+- **Lidar check:** at 8.7 m/s the wake error is 0.86 m/s RMSE, and the simulated wake is still too fast by 0.60 m/s. Standard k-epsilon on the same mesh scored 1.12 m/s (`turbine/results/lookup-L2G-U8.7`). The 6 and 11 m/s fields have no measurement check.
+- **Rebuild:** run `turbine/scripts/prepare.py --level 2 --ground-band --closure realizableKE --roughness 0.011591889764160765 --uhub <V>`, then the `mesh`, `solve`, `sample` and `lookup` stages of `run.py`, then `export_lookup.py`.
 
 **Energy comparison.** `planner/compare.py` plans three paths between fixed endpoints in a 3D grid around the turbine:
 
@@ -50,10 +50,12 @@ The value of the wind map is the saving of the wind-aware plan over the still-ai
 
 | Saving of the wind-aware plan over the still-air plan (mean) | 6 m/s | 8.7 m/s | 11 m/s |
 |---|---|---|---|
-| Drone drag as modelled | 0.01% | 0.08% | 0.26% |
-| Drag doubled | 0.93% | 1.75% | 3.24% |
+| Drone drag as modelled | 0.08% | 0.15% | 0.26% |
+| Drag doubled | 0.94% | 1.72% | 3.19% |
 
-- With the modelled drag, the wind map changes the route in only 6 of the 72 obstacle-free cases.
+- With the modelled drag, the wind map changes the route in only 6 of the 72 obstacle-free cases (22 with drag doubled).
+- On the pair through the turbine, the wind-aware plan is worse than the still-air plan in 18 of 72 cases, by up to 1.8%. The planner is optimal only on its 10 m grid, with wind read at each edge midpoint, followed by greedy shortcuts. Scoring samples the wind every metre along the final path. Reading three points per edge still leaves 16 such cases, so the grid and the greedy shortcuts, not the wind sampling, are the likely cause; this has not been isolated.
+- The standard k-epsilon field (1.12 m/s lidar error) gave nearly the same table, so the result does not hinge on the closure.
 - A single wake covers a small part of a 500 m route, and these savings are smaller than the CFD error against the lidar.
 - The benefit grows with wind speed and drag, which matches the trend Arthur's reference paper reports.
 - The model assumes steady wind, steady level flight with no acceleration, and generic drone parameters.

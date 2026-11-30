@@ -1,6 +1,6 @@
 """Mean wind around the SWiFT V27 turbine for any hub speed and wind direction.
 
-The fields come from steady k-epsilon actuator-disk runs over flat ground (see
+The fields come from steady realizable k-epsilon actuator-disk runs over flat ground (see
 scripts/export_lookup.py). Each run is stored in the turbine frame: origin on the
 ground below the rotor centre, x downstream, z up, y = z cross x. A query rotates
 the points into that frame for the requested wind direction, interpolates, and
