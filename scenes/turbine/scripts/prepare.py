@@ -25,7 +25,7 @@ def rotor_coefficients(raw, uref):
     return tuple(low[i] + fraction*(high[i]-low[i]) for i in [4, 5])
 
 
-def main(name='baseline-v2', level=2, iterations=600, empty=False, base=13.5, scheme='upwind', closure='kEpsilon', source_level=None, poc_role=None, uhub=None, roughness=None, condition_role='development', enlarged_domain=False, strict_stopping=False):
+def main(name='baseline-v2', level=2, iterations=600, empty=False, base=13.5, scheme='upwind', closure='kEpsilon', source_level=None, poc_role=None, uhub=None, roughness=None, condition_role='development', enlarged_domain=False, strict_stopping=False, ground_band=False):
     started = time.perf_counter()
     if Path(name).name != name or name in {'.', '..'}:
         raise ValueError('Run name must be one directory name.')
@@ -45,6 +45,8 @@ def main(name='baseline-v2', level=2, iterations=600, empty=False, base=13.5, sc
         raise ValueError('Hub speed must be finite and positive.')
     if roughness is not None and (not math.isfinite(roughness) or roughness <= 0):
         raise ValueError('Roughness must be finite and positive.')
+    if ground_band and poc_role is not None:
+        raise ValueError('POC cases keep their own fixed ground band.')
     if source_level is not None and source_level < level:
         raise ValueError('Fixed source refinement must be at least the wake level.')
     raw = ROOT / 'data/raw'
@@ -145,6 +147,17 @@ mergePatchPairs ();
         support_refinement += ' groundSupport {mode inside; levels ((1e15 3));}'
         params['poc_study']['fixed_ground_band'] = dict(min_m=[-40.5,-54,0],max_m=[189,54,6.75],refinement_level=3,
             reason='Prespecified common near-ground resolution, independent of surrounding wake level; not fitted to observations.')
+        (case/'parameters.json').write_text(json.dumps(params,indent=2)+'\n')
+    if ground_band:
+        # Whole-domain near-ground refinement: the first cells are small enough that
+        # cellPoint's linear ramp to the wall value stays below about 1 m.
+        lo, hi = params['domain_bounds_m']
+        box = lambda top: f'min ({lo[0]-1} {lo[1]-1} -1); max ({hi[0]+1} {hi[1]+1} {top});'
+        support_geometry += f' groundBand3 {{type searchableBox; {box(6.75)}}} groundBand2 {{type searchableBox; {box(13.5)}}}'
+        support_refinement += ' groundBand3 {mode inside; levels ((1e15 3));} groundBand2 {mode inside; levels ((1e15 2));}'
+        params['ground_band'] = dict(level3_top_m=6.75, level3_cell_m=base/8, level2_top_m=13.5, level2_cell_m=base/4,
+            extent='whole horizontal domain',
+            reason='Removes the near-wall cellPoint ramp and the refinement-edge jumps in sampled near-ground wind; not fitted to observations.')
         (case/'parameters.json').write_text(json.dumps(params,indent=2)+'\n')
     put('system/snappyHexMeshDict', 'dictionary', 'snappyHexMeshDict', f'''
 castellatedMesh true; snap false; addLayers false;
@@ -322,9 +335,10 @@ if __name__ == '__main__':
     p.add_argument('--poc-role', choices=['cheap','reference'])
     p.add_argument('--strict-stopping', action='store_true')
     p.add_argument('--enlarged-domain', action='store_true')
+    p.add_argument('--ground-band', action='store_true', help='Whole-domain near-ground refinement (level 3 to 6.75 m, level 2 to 13.5 m)')
     p.add_argument('--uhub', type=float)
     p.add_argument('--roughness', type=float)
     p.add_argument('--condition-role', default='development', choices=['development','numerical-holdout'])
     args = p.parse_args()
     main(args.name, args.level, args.iterations, args.empty, args.base, args.scheme, args.closure, args.source_level,
-         args.poc_role, args.uhub, args.roughness, args.condition_role, args.enlarged_domain, args.strict_stopping)
+         args.poc_role, args.uhub, args.roughness, args.condition_role, args.enlarged_domain, args.strict_stopping, args.ground_band)

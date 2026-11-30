@@ -1,4 +1,5 @@
 """Checks for the SWiFT wind lookup: python -m unittest scenes/turbine/test_lookup.py"""
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -81,6 +82,21 @@ class SwiftWindTest(unittest.TestCase):
         self.assertTrue(np.isnan(U[3:]).all())
         self.assertEqual(status.dtype, np.int8)
         self.assertEqual(U.dtype, np.float64)
+
+    def test_upstream_profile_follows_log_law(self):
+        # Undisturbed air near the ground must not be falsely slow: within 3% of u*/kappa ln(z/z0).
+        for name in self.stored:
+            with np.load(Path(__file__).resolve().parent/'lookup'/name) as data:
+                meta = json.loads(str(data['meta']))
+                x, y, z, U = data['x'], data['y'], data['z'], data['U']
+                inflow_z, inflow_U = data['inflow_z'], data['inflow_U']
+            i, j = np.argmin(abs(x+102.5)), np.argmin(abs(y-2.5))
+            for height in (5., 10., 20.):
+                log = meta['ustar_m_s']/.41*np.log(height/meta['roughness_z0_m'])
+                k = np.argmin(abs(z-height))
+                self.assertAlmostEqual(z[k], height)
+                self.assertLess(abs(U[i, j, k, 0]/log-1), .03, (name, height))
+                self.assertLess(abs(np.interp(height, inflow_z, inflow_U[:, 0])/log-1), .03, (name, height))
 
     def test_inflow_profile_continuous_at_inlet(self):
         # Just inside and just outside the upstream face give nearly the same wind.

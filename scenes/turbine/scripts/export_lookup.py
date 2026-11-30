@@ -10,6 +10,16 @@ ROOT = Path(__file__).resolve().parents[1]
 FRAME = ('Turbine frame = SWiFT benchmark local frame: origin on the ground below the rotor centre, '
          'x downstream along the mean wind, z up, y = z cross x. U components are (Ux, Uy, Uz) in that frame.')
 
+COARSE_GROUND_ARTIFACTS = [
+    'cellPoint sampling ramps U linearly to the wall value over the first cell, so wind below about one cell '
+    'height (13.5 m outside the wake box, 3.4 m inside at level 2) is too slow versus the log law.',
+    'Near-ground dips and jumps where the wake refinement box ends (x about 175-210 m, z up to about 10 m), '
+    'from hanging-node cellPoint interpolation; not physical.']
+GROUND_BAND_ARTIFACTS = [
+    'With the 1.69 m ground cells, cellPoint still ramps U to the wall value below the first cell centre '
+    '(0.84 m): the z=1 m level is about 13% slower than the log law (z=0..1 m interpolates to the wall zero). '
+    'From 2.5 m up the upstream profile is within 1% of the log law.']
+
 
 def read_run(name):
     """Return axes (x, y, z) and U (nx, ny, nz, 3) with a z=0 no-slip plane, plus the inflow column."""
@@ -45,11 +55,8 @@ def export(name, out):
                 cfd_box_m=params['domain_bounds_m'], lidar_comparison=lidar, source_commit=commit,
                 inflow='Column at x=-132.5 m, y=0 (2.5 m inside the inlet), z=0.5..161.5 m',
                 limitations=params['model_limitations'],
-                known_artifacts=['cellPoint sampling ramps U linearly to the wall value over the first cell, so wind '
-                                 'below about one cell height (13.5 m outside the wake box, 3.4 m inside at level 2) '
-                                 'is too slow versus the log law (e.g. 4.0 vs 6.7 m/s at 5 m upstream).',
-                                 'Near-ground dips and jumps where the wake refinement box ends (x about 175-210 m, '
-                                 'z up to about 10 m), from hanging-node cellPoint interpolation; not physical.'])
+                ground_band=params.get('ground_band'),
+                known_artifacts=GROUND_BAND_ARTIFACTS if params.get('ground_band') else COARSE_GROUND_ARTIFACTS)
     out.mkdir(parents=True, exist_ok=True)
     path = out/f'U{params["Uhub_m_s"]:04.1f}.npz'
     f32 = lambda a: np.asarray(a, dtype=np.float32)
