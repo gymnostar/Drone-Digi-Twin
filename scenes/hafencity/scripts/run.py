@@ -17,7 +17,8 @@ IMAGE = 'sha256:7df8c49ff2f966deb0d8afba54a5deb19befc93ea4346e974f0f13869572c289
 DOCKER = '/usr/local/bin/docker'
 CPUS, MEM = 8, '10g'
 STAGES = {
-    'mesh': ('surfaceCheck constant/triSurface/city.stl > log.surfaceCheck 2>&1; blockMesh > log.blockMesh 2>&1 && '
+    'mesh': ('surfaceCheck constant/triSurface/city.stl > log.surfaceCheck 2>&1; '
+             'grep -Fq "Surface is closed" log.surfaceCheck && blockMesh > log.blockMesh 2>&1 && '
              'snappyHexMesh -overwrite > log.snappyHexMesh 2>&1 && checkMesh > log.checkMesh 2>&1 && '
              'grep -Fq "Mesh OK." log.checkMesh', 3600),
     'solve': (f'decomposePar -force > log.decomposePar 2>&1 && mpirun --allow-run-as-root -np {CPUS} simpleFoam -parallel '

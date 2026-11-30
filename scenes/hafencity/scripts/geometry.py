@@ -167,6 +167,8 @@ def main(out):
     info = dict(cells=int(h2.size), solid_cells=int((h2 > 0).sum()), max_height_m=float(h2.max()),
                 vertices=len(vx), triangles=len(tr), **check(vx, tr))
     print(info)
+    if info['directed_edges_without_reverse'] or info['edges_used_more_than_once'] or info['signed_volume_m3'] <= 0:
+        raise RuntimeError(f'City STL is not a closed, outward-facing surface: {info}')
     return info
 
 
