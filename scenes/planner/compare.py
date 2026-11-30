@@ -65,7 +65,7 @@ def stats(x):
 def git_commit():
     try:
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=HERE, capture_output=True, text=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", "."], cwd=HERE,
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", ".", ":!results"], cwd=HERE,
                                capture_output=True, text=True).stdout.strip()
         return head + ("-dirty" if dirty else "")
     except OSError:
