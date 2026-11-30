@@ -43,6 +43,8 @@ XS = [3296., 3456., 5600.]
 YB = (400., 2160.)
 ZTOP = 400.
 BASE = 16.
+TURB_XY = (3600., 1360.)
+TURB_BOX = ([3560., 1320., -1.], [3900., 1400., 80.])
 
 
 def foam(kind, obj, body):
@@ -85,7 +87,7 @@ def fit_inflow():
                 note='z = profile height + 4.75 m; fit over 17 points z 20-375 m; Uref 10 m/s imposed at 54.75 m')
 
 
-def main(name):
+def main(name, base=BASE):
     started = time.perf_counter()
     if Path(name).name != name:
         raise ValueError('Run name must be one directory name.')
@@ -104,10 +106,24 @@ def main(name):
     d, ustar = fit['d_m'], fit['ustar_m_s']
     k = ustar ** 2 / math.sqrt(CMU)
     eps = ustar ** 3 / (KAPPA * (ZREF - d + Z0))
-    nx1, nx2, ny, nz = round((XS[1] - XS[0]) / BASE), round((XS[2] - XS[1]) / BASE), round((YB[1] - YB[0]) / BASE), round(ZTOP / BASE)
+    nx1, nx2, ny, nz = (max(1, round((XS[1] - XS[0]) / base)), max(1, round((XS[2] - XS[1]) / base)),
+                        max(1, round((YB[1] - YB[0]) / base)), max(1, round(ZTOP / base)))
+    actual = dict(dx_block1=(XS[1] - XS[0]) / nx1, dx_block2=(XS[2] - XS[1]) / nx2,
+                  dy=(YB[1] - YB[0]) / ny, dz=ZTOP / nz)
+    # Turbine wake refinement (turbine itself is OFF): planned tower base on the quay, 32.1 m hub, D 27 m.
+    h2 = np.load(case / 'height2m.npy')                  # [ny, nx], 2 m cells, x0 3300, y0 400
+    iy, ix = np.mgrid[0:h2.shape[0], 0:h2.shape[1]]
+    near = np.hypot(3300 + 2 * ix + 1 - TURB_XY[0], 400 + 2 * iy + 1 - TURB_XY[1]) <= 30
+    tall = near & (h2 > 6)
+    turbine = dict(active=False, tower_base_xy=list(TURB_XY), base_z_m=5.0, hub_height_above_base_m=32.1, rotor_diameter_m=27.0,
+                   refinement_box=dict(min=TURB_BOX[0], max=TURB_BOX[1], level=2),
+                   clearance_check=dict(radius_m=30, threshold_m=6, cells_in_radius=int(near.sum()),
+                                        cells_above_threshold=int(tall.sum()), max_height_in_radius_m=float(h2[near].max()),
+                                        clear=not bool(tall.any()), note='height2m.npy values compared directly with 6 m'))
     params = dict(name=name, wind_from_deg=110, uref_m_s=UREF, zref_m=ZREF, quay_m=QUAY, inflow_fit=fit,
                   ground_z0_m=Z0_GROUND, upstream_z0_m=Z0, closure='realizableKE', scheme='upwind',
-                  base_cell_m=BASE, base_cells=[nx1 + nx2, ny, nz], domain=dict(x=[XS[0], XS[2]], y=list(YB), z=[0, ZTOP]),
+                  base_cell_m=base, base_cells=[nx1 + nx2, ny, nz], actual_cell_m=actual, turbine=turbine,
+                  stopping=dict(endTime=4000, writeInterval=250, residualControl=1e-4), domain=dict(x=[XS[0], XS[2]], y=list(YB), z=[0, ZTOP]),
                   geometry=geo, k_inlet_ref=k, eps_inlet_ref=eps)
     (case / 'parameters.json').write_text(json.dumps(params, indent=2) + '\n')
 
@@ -135,13 +151,14 @@ castellatedMesh true; snap true; addLayers false;
 geometry {{
  city.stl {{type triSurfaceMesh; name city;}}
  box {{type searchableBox; min (3450 600 -1); max (5300 1950 90);}}
+ turbine {{type searchableBox; min (3560 1320 -1); max (3900 1400 80);}}
 }}
 castellatedMeshControls
 {{
- maxLocalCells 4000000; maxGlobalCells 6000000; minRefinementCells 0;
+ maxLocalCells 20000000; maxGlobalCells 20000000; minRefinementCells 0;
  nCellsBetweenLevels 2; maxLoadUnbalance 0.2; features ();
  refinementSurfaces {{city {{level (2 2); patchInfo {{type wall;}}}}}} resolveFeatureAngle 30;
- refinementRegions {{box {{mode inside; levels ((1e15 1));}}}}
+ refinementRegions {{box {{mode inside; levels ((1e15 1));}} turbine {{mode inside; levels ((1e15 2));}}}}
  locationInMesh (3400 1000 200); allowFreeStandingZoneFaces true;
 }}
 snapControls {{nSmoothPatch 3; tolerance 2; nSolveIter 30; nRelaxIter 5; nFeatureSnapIter 10;
@@ -231,7 +248,7 @@ sets {stations {type cloud; axis xyz; points (
               for s, r in st.items() if s in ('FG1_05', 'FG1_15', 'FG1_20', 'INFLOW')]
     put('system/controlDict', 'dictionary', 'controlDict', f'''
 application simpleFoam; startFrom startTime; startTime 0; stopAt endTime;
-endTime 2000; deltaT 1; writeControl timeStep; writeInterval 500;
+endTime 4000; deltaT 1; writeControl timeStep; writeInterval 250;
 purgeWrite 2; writeFormat binary; writePrecision 8; timeFormat general; timePrecision 8;
 runTimeModifiable true;
 functions
@@ -252,4 +269,6 @@ functions
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--name', required=True)
-    main(p.parse_args().name)
+    p.add_argument('--base', type=float, default=BASE, help='blockMesh base cell size in m (refinement levels unchanged)')
+    a = p.parse_args()
+    main(a.name, a.base)

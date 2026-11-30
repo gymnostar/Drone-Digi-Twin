@@ -41,11 +41,20 @@ def load_tunnel():
 
 
 def load_samples(case):
-    files = sorted((case / 'postProcessing/sampleStations').glob('*/stations*.xy'))
+    """Return [(time, {(x, y, z): (Ux, Uy, Uz)})], oldest first (run.py sample writes the last two written times)."""
+    files = sorted((case / 'postProcessing/sampleStations').glob('*/stations*.xy'), key=lambda f: float(f.parent.name))
     if not files:
         raise FileNotFoundError('No sampled data: run `run.py sample` first.')
-    rows = np.loadtxt(files[-1])                    # x y z k Ux Uy Uz
-    return {(round(r[0], 2), round(r[1], 2), round(r[2], 2)): r[4:] for r in rows}
+    out = []
+    for f in files[-2:]:
+        rows = np.loadtxt(f)                        # x y z k Ux Uy Uz
+        out.append((float(f.parent.name), {(round(r[0], 2), round(r[1], 2), round(r[2], 2)): r[4:] for r in rows}))
+    return out
+
+
+def read_cost(case, stage):
+    f = case / f'cost.{stage}.json'
+    return json.loads(f.read_text()) if f.exists() else {}
 
 
 def stats(err, meas, cdir):
@@ -61,7 +70,8 @@ def main(name):
     res = ROOT / 'results' / name
     res.mkdir(parents=True, exist_ok=True)
     meta = json.loads((case / 'stations.json').read_text())
-    tunnel, samples = load_tunnel(), load_samples(case)
+    tunnel, runs = load_tunnel(), load_samples(case)
+    samples = runs[-1][1]
     cfd = {}
     for m in meta:
         s = samples.get((round(m['x'], 2), round(m['y'], 2), round(m['z'], 2)))
@@ -107,6 +117,33 @@ def main(name):
                                       bias=float(np.mean([e for e, _ in v])),
                                       mean_abs_dir_diff_deg=float(np.mean([abs(d) for _, d in v]))) for s, v in worst]
         out[f'metrics_{r}'] = blk
+    # iterative change: |M(last written time) - M(previous written time)| / U_ref over the 173 points
+    iterative = None
+    if len(runs) == 2:
+        prev = runs[0][1]
+        dm = []
+        for m in meta:
+            if m['station'].startswith('INFLOW'):
+                continue
+            k = (round(m['x'], 2), round(m['y'], 2), round(m['z'], 2))
+            if k in samples and k in prev:
+                dm.append(abs(np.hypot(*samples[k][:2]) - np.hypot(*prev[k][:2])))
+        dm = np.array(dm)
+        for r in ('proxy', 'inlet'):
+            if refs[r]:
+                iterative = iterative or dict(times=[runs[0][0], runs[1][0]], n=len(dm))
+                iterative[f'max_over_U_ref_{r}'] = float(dm.max() / refs[r])
+                iterative[f'mean_over_U_ref_{r}'] = float(dm.mean() / refs[r])
+        if iterative:
+            iterative['accept_max_below_0.005'] = bool(iterative.get('max_over_U_ref_proxy', iterative.get('max_over_U_ref_inlet')) < 0.005)
+    out['iterative_change'] = iterative
+    cm, cs = read_cost(case, 'mesh'), read_cost(case, 'solve')
+    out['mesh'] = {k: cm.get(k) for k in ('cells', 'max_non_orthogonality', 'max_skewness', 'max_aspect_ratio', 'failed_checks', 'mesh_ok')}
+    out['mesh'].update(wall_seconds=cm.get('elapsed_wall_seconds'), peak_memory_bytes=cm.get('peak_cgroup_memory_bytes'))
+    out['solve'] = {k: cs.get(k) for k in ('iterations', 'converged', 'final_residuals')}
+    out['solve'].update(wall_seconds=cs.get('elapsed_wall_seconds'), peak_memory_bytes=cs.get('peak_cgroup_memory_bytes'),
+                        cpu_limit=cs.get('container_cpu_limit'), memory_limit=cs.get('container_memory_limit'))
+    out['sampled_times'] = [t for t, _ in runs]
     out['points'] = pts
     (res / 'metrics.json').write_text(json.dumps(out, indent=1) + '\n')
 
