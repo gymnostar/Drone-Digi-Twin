@@ -8,7 +8,10 @@ Pre-registered (fixed before the first CFD run, never tuned to the result):
   pair B  (-250, -60, 30) <-> (250, -60, 30) passes 60 m from the tower, clear of the inflated rotor
   both travel directions, wind FROM 0, 30, ..., 330 deg, every hub speed of the wind source,
   drone drag (Zeng d0) x1 and x2, fixed ground speed 10 m/s and a speed-per-segment variant.
-  Figure: pair B, wind from 90 deg, west -> east (into the wind), hub 8.7 m/s, fixed speed.
+  Figure: pair B, wind from 0 deg, west -> east, hub 11 m/s, fixed speed: the path crosses the wake at
+  right angles about 2.2 rotor diameters downstream. The first pre-registered figure case (wind from 90 deg)
+  ran parallel to the wake 60 m to its side and never crossed it; it was replaced on geometry alone,
+  before looking at this case's saving. The endpoints and the result table are unchanged.
 
 Three paths per case, all on the same lattice, obstacles and endpoints, all scored by score.score_path
 in the same wind:
@@ -39,7 +42,7 @@ PAIRS = {"A": ((-250.0, 0.0, 30.0), (250.0, 0.0, 30.0)),
 DIRECTIONS = tuple(range(0, 360, 30))
 DRAG_SCALES = (1.0, 2.0)
 MODES = ("fixed", "best")
-FIGURE_CASE = {"pair": "B", "from_deg": 90, "hub_speed": 8.7, "leg": "A->B", "drag_scale": 1.0}
+FIGURE_CASE = {"pair": "B", "from_deg": 0, "hub_speed": 11.0, "leg": "A->B", "drag_scale": 1.0}
 METRICS = ("battery_Wh", "soc_pct", "length_m", "time_s", "frac_inflow", "climb_m")
 
 
