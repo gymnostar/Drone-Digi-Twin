@@ -15,7 +15,8 @@ STAGES = {
     'mesh': ('blockMesh > log.blockMesh 2>&1 && snappyHexMesh -overwrite > log.snappyHexMesh 2>&1 && topoSet > log.topoSet 2>&1 && checkMesh > log.checkMesh 2>&1 && grep -Fq "Mesh OK." log.checkMesh', 600),
     'solve': ('decomposePar > log.decomposePar 2>&1 && mpirun --allow-run-as-root -np 3 simpleFoam -parallel > log.simpleFoam 2>&1 && reconstructPar -latestTime > log.reconstructPar 2>&1', 1200),
     'sample': ('postProcess -func sampleGrid -latestTime > log.sampleGrid 2>&1', 600),
-    'study': ('postProcess -func sampleStudy -latestTime > log.sampleStudy 2>&1', 600),
+    'lookup': ('postProcess -func sampleLookup -latestTime > log.sampleLookup 2>&1', 600),
+    'study':('postProcess -func sampleStudy -latestTime > log.sampleStudy 2>&1', 600),
 }
 
 
@@ -28,6 +29,8 @@ def run(name, stage):
         seconds = poc['max_'+stage+'_seconds']
     if stage == 'study' and not (case/'system/sampleStudy').exists():
         raise ValueError('Study sampling requires a prepared POC common-query dictionary.')
+    if stage == 'lookup' and not (case/'system/sampleLookup').exists():
+        raise ValueError('Lookup sampling requires a case prepared with the sampleLookup dictionary.')
     metrics_path = case / f'cost.{stage}.json'
     if metrics_path.exists():
         raise FileExistsError(f'Stage cost exists: {metrics_path}; preserve retained runs.')

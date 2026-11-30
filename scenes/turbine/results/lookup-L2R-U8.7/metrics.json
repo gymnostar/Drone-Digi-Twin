@@ -1,0 +1,767 @@
+{
+  "run": "lookup-L2R-U8.7",
+  "tested_closure": "realizableKE",
+  "CFD_sample_time": 303.0,
+  "current_population_role": "DEVELOPMENT reference used for method selection; prior date-based groups are exploratory, not a confirmatory test of the selected method.",
+  "validation_scope": "Unfitted six-period near-neutral ensemble; binned mean projected-LOS/streamwise proxy, not full-vector validation or a held-out correction test.",
+  "measurement_operator": {
+    "reference": "released vlos / streamwiseCS.vlos_projection",
+    "prediction": "CFD Ux interpolated at each original measured x,y,z; sampled CFD grid spacing 3.375m",
+    "limitations": [
+      "Projection assumes negligible transverse/vertical LOS contribution; no virtual lidar beam-volume convolution.",
+      "3D interpolation of an exported grid adds sampling error beyond the native mesh.",
+      "Samples share bins but retain actual curved focal-surface x coordinates.",
+      "Binned means are sample-weighted within each period; periods and distances are equally weighted in summary."
+    ],
+    "minimum_samples_per_period_bin": 10,
+    "interpolation_extrapolation": false,
+    "comparison_window_m": {
+      "y": [
+        -40.5,
+        40.5
+      ],
+      "z": [
+        0,
+        81
+      ]
+    },
+    "bin_width_m": 3.375,
+    "common_mask": "Bins finite in all six periods at each downstream distance"
+  },
+  "periods": [
+    "lidar.z01.b0.20170123.225000.mat",
+    "lidar.z01.b0.20170622.012000.mat",
+    "lidar.z01.b0.20170622.013000.mat",
+    "lidar.z01.b0.20170622.014000.mat",
+    "lidar.z01.b0.20170622.015000.mat",
+    "lidar.z01.b0.20170703.141000.mat"
+  ],
+  "populations": [
+    [
+      {
+        "distance_D": 2,
+        "selected_scans": 10,
+        "sample_slots": 9844,
+        "finite_xyz_vlos_positive_projection": 8997,
+        "inside_comparison_window_and_CFD": 8997,
+        "minimum_accepted_projection": 0.7491735053712282,
+        "bins_with_at_least_10_samples": 265,
+        "sample_count_in_common_mask": 7342
+      },
+      {
+        "distance_D": 3,
+        "selected_scans": 10,
+        "sample_slots": 9844,
+        "finite_xyz_vlos_positive_projection": 8053,
+        "inside_comparison_window_and_CFD": 7436,
+        "minimum_accepted_projection": 0.7861161608633693,
+        "bins_with_at_least_10_samples": 337,
+        "sample_count_in_common_mask": 5260
+      },
+      {
+        "distance_D": 4,
+        "selected_scans": 10,
+        "sample_slots": 9843,
+        "finite_xyz_vlos_positive_projection": 7557,
+        "inside_comparison_window_and_CFD": 5609,
+        "minimum_accepted_projection": 0.8156795678134033,
+        "bins_with_at_least_10_samples": 262,
+        "sample_count_in_common_mask": 3577
+      },
+      {
+        "distance_D": 5,
+        "selected_scans": 231,
+        "sample_slots": 227393,
+        "finite_xyz_vlos_positive_projection": 169302,
+        "inside_comparison_window_and_CFD": 94063,
+        "minimum_accepted_projection": 0.8804624166436855,
+        "bins_with_at_least_10_samples": 576,
+        "sample_count_in_common_mask": 45955
+      }
+    ],
+    [
+      {
+        "distance_D": 2,
+        "selected_scans": 22,
+        "sample_slots": 21655,
+        "finite_xyz_vlos_positive_projection": 20062,
+        "inside_comparison_window_and_CFD": 19760,
+        "minimum_accepted_projection": 0.6067371609859533,
+        "bins_with_at_least_10_samples": 269,
+        "sample_count_in_common_mask": 15853
+      },
+      {
+        "distance_D": 3,
+        "selected_scans": 22,
+        "sample_slots": 21652,
+        "finite_xyz_vlos_positive_projection": 18043,
+        "inside_comparison_window_and_CFD": 14599,
+        "minimum_accepted_projection": 0.7224595859214576,
+        "bins_with_at_least_10_samples": 384,
+        "sample_count_in_common_mask": 10208
+      },
+      {
+        "distance_D": 4,
+        "selected_scans": 24,
+        "sample_slots": 23628,
+        "finite_xyz_vlos_positive_projection": 18254,
+        "inside_comparison_window_and_CFD": 11716,
+        "minimum_accepted_projection": 0.805939511339249,
+        "bins_with_at_least_10_samples": 453,
+        "sample_count_in_common_mask": 5729
+      },
+      {
+        "distance_D": 5,
+        "selected_scans": 24,
+        "sample_slots": 23628,
+        "finite_xyz_vlos_positive_projection": 17495,
+        "inside_comparison_window_and_CFD": 8377,
+        "minimum_accepted_projection": 0.8815734553497643,
+        "bins_with_at_least_10_samples": 383,
+        "sample_count_in_common_mask": 5384
+      }
+    ],
+    [
+      {
+        "distance_D": 2,
+        "selected_scans": 28,
+        "sample_slots": 27561,
+        "finite_xyz_vlos_positive_projection": 25811,
+        "inside_comparison_window_and_CFD": 24907,
+        "minimum_accepted_projection": 0.5481158823761013,
+        "bins_with_at_least_10_samples": 295,
+        "sample_count_in_common_mask": 19030
+      },
+      {
+        "distance_D": 3,
+        "selected_scans": 30,
+        "sample_slots": 29535,
+        "finite_xyz_vlos_positive_projection": 24591,
+        "inside_comparison_window_and_CFD": 18735,
+        "minimum_accepted_projection": 0.719994808154138,
+        "bins_with_at_least_10_samples": 424,
+        "sample_count_in_common_mask": 12461
+      },
+      {
+        "distance_D": 4,
+        "selected_scans": 28,
+        "sample_slots": 27566,
+        "finite_xyz_vlos_positive_projection": 21349,
+        "inside_comparison_window_and_CFD": 12067,
+        "minimum_accepted_projection": 0.8039752179691892,
+        "bins_with_at_least_10_samples": 443,
+        "sample_count_in_common_mask": 5991
+      },
+      {
+        "distance_D": 5,
+        "selected_scans": 28,
+        "sample_slots": 27564,
+        "finite_xyz_vlos_positive_projection": 20480,
+        "inside_comparison_window_and_CFD": 8327,
+        "minimum_accepted_projection": 0.8852066593231311,
+        "bins_with_at_least_10_samples": 392,
+        "sample_count_in_common_mask": 5266
+      }
+    ],
+    [
+      {
+        "distance_D": 2,
+        "selected_scans": 26,
+        "sample_slots": 25593,
+        "finite_xyz_vlos_positive_projection": 23946,
+        "inside_comparison_window_and_CFD": 23861,
+        "minimum_accepted_projection": 0.6344579053904263,
+        "bins_with_at_least_10_samples": 274,
+        "sample_count_in_common_mask": 19310
+      },
+      {
+        "distance_D": 3,
+        "selected_scans": 28,
+        "sample_slots": 27560,
+        "finite_xyz_vlos_positive_projection": 23057,
+        "inside_comparison_window_and_CFD": 19351,
+        "minimum_accepted_projection": 0.7391245832687496,
+        "bins_with_at_least_10_samples": 405,
+        "sample_count_in_common_mask": 13067
+      },
+      {
+        "distance_D": 4,
+        "selected_scans": 30,
+        "sample_slots": 29528,
+        "finite_xyz_vlos_positive_projection": 22937,
+        "inside_comparison_window_and_CFD": 15736,
+        "minimum_accepted_projection": 0.7988985982221527,
+        "bins_with_at_least_10_samples": 501,
+        "sample_count_in_common_mask": 7210
+      },
+      {
+        "distance_D": 5,
+        "selected_scans": 29,
+        "sample_slots": 28548,
+        "finite_xyz_vlos_positive_projection": 21314,
+        "inside_comparison_window_and_CFD": 10700,
+        "minimum_accepted_projection": 0.8750976890935683,
+        "bins_with_at_least_10_samples": 484,
+        "sample_count_in_common_mask": 6622
+      }
+    ],
+    [
+      {
+        "distance_D": 2,
+        "selected_scans": 28,
+        "sample_slots": 27564,
+        "finite_xyz_vlos_positive_projection": 25866,
+        "inside_comparison_window_and_CFD": 24944,
+        "minimum_accepted_projection": 0.5493099291392114,
+        "bins_with_at_least_10_samples": 287,
+        "sample_count_in_common_mask": 19151
+      },
+      {
+        "distance_D": 3,
+        "selected_scans": 28,
+        "sample_slots": 27563,
+        "finite_xyz_vlos_positive_projection": 23219,
+        "inside_comparison_window_and_CFD": 17571,
+        "minimum_accepted_projection": 0.7102168166523768,
+        "bins_with_at_least_10_samples": 396,
+        "sample_count_in_common_mask": 11915
+      },
+      {
+        "distance_D": 4,
+        "selected_scans": 31,
+        "sample_slots": 30513,
+        "finite_xyz_vlos_positive_projection": 23863,
+        "inside_comparison_window_and_CFD": 14183,
+        "minimum_accepted_projection": 0.7888636486110495,
+        "bins_with_at_least_10_samples": 462,
+        "sample_count_in_common_mask": 6757
+      },
+      {
+        "distance_D": 5,
+        "selected_scans": 27,
+        "sample_slots": 26575,
+        "finite_xyz_vlos_positive_projection": 19907,
+        "inside_comparison_window_and_CFD": 8648,
+        "minimum_accepted_projection": 0.8835036635477976,
+        "bins_with_at_least_10_samples": 395,
+        "sample_count_in_common_mask": 5572
+      }
+    ],
+    [
+      {
+        "distance_D": 2,
+        "selected_scans": 30,
+        "sample_slots": 29530,
+        "finite_xyz_vlos_positive_projection": 28302,
+        "inside_comparison_window_and_CFD": 27813,
+        "minimum_accepted_projection": 0.6027696344497847,
+        "bins_with_at_least_10_samples": 304,
+        "sample_count_in_common_mask": 20848
+      },
+      {
+        "distance_D": 3,
+        "selected_scans": 28,
+        "sample_slots": 27559,
+        "finite_xyz_vlos_positive_projection": 23639,
+        "inside_comparison_window_and_CFD": 18767,
+        "minimum_accepted_projection": 0.7281446558746572,
+        "bins_with_at_least_10_samples": 431,
+        "sample_count_in_common_mask": 12433
+      },
+      {
+        "distance_D": 4,
+        "selected_scans": 28,
+        "sample_slots": 27563,
+        "finite_xyz_vlos_positive_projection": 21865,
+        "inside_comparison_window_and_CFD": 13221,
+        "minimum_accepted_projection": 0.8051151446339929,
+        "bins_with_at_least_10_samples": 454,
+        "sample_count_in_common_mask": 6652
+      },
+      {
+        "distance_D": 5,
+        "selected_scans": 28,
+        "sample_slots": 27566,
+        "finite_xyz_vlos_positive_projection": 20749,
+        "inside_comparison_window_and_CFD": 8928,
+        "minimum_accepted_projection": 0.8874264256412401,
+        "bins_with_at_least_10_samples": 439,
+        "sample_count_in_common_mask": 5415
+      }
+    ]
+  ],
+  "by_period_distance": [
+    {
+      "period": "lidar.z01.b0.20170123.225000.mat",
+      "distance_D": 2,
+      "n": 201,
+      "bias_m_s": 1.0752023657319023,
+      "MAE_m_s": 1.1060478394082778,
+      "RMSE_m_s": 1.2977785362495162
+    },
+    {
+      "period": "lidar.z01.b0.20170123.225000.mat",
+      "distance_D": 3,
+      "n": 255,
+      "bias_m_s": 1.1392466176411267,
+      "MAE_m_s": 1.1673205066952326,
+      "RMSE_m_s": 1.3838482341708074
+    },
+    {
+      "period": "lidar.z01.b0.20170123.225000.mat",
+      "distance_D": 4,
+      "n": 211,
+      "bias_m_s": 1.3042405638442678,
+      "MAE_m_s": 1.316780343571824,
+      "RMSE_m_s": 1.5091399507948269
+    },
+    {
+      "period": "lidar.z01.b0.20170123.225000.mat",
+      "distance_D": 5,
+      "n": 250,
+      "bias_m_s": 0.9207976066885432,
+      "MAE_m_s": 0.9789896569088115,
+      "RMSE_m_s": 1.0855561320921259
+    },
+    {
+      "period": "lidar.z01.b0.20170622.012000.mat",
+      "distance_D": 2,
+      "n": 201,
+      "bias_m_s": 0.26097077325113416,
+      "MAE_m_s": 0.7129635715429051,
+      "RMSE_m_s": 0.9062067925905137
+    },
+    {
+      "period": "lidar.z01.b0.20170622.012000.mat",
+      "distance_D": 3,
+      "n": 255,
+      "bias_m_s": 0.2851457157883451,
+      "MAE_m_s": 0.6421779846409577,
+      "RMSE_m_s": 0.9012330924152538
+    },
+    {
+      "period": "lidar.z01.b0.20170622.012000.mat",
+      "distance_D": 4,
+      "n": 211,
+      "bias_m_s": 0.5343487951166123,
+      "MAE_m_s": 0.6825768078626059,
+      "RMSE_m_s": 0.9500732016834039
+    },
+    {
+      "period": "lidar.z01.b0.20170622.012000.mat",
+      "distance_D": 5,
+      "n": 250,
+      "bias_m_s": 0.5361734668547778,
+      "MAE_m_s": 0.6693004792641701,
+      "RMSE_m_s": 0.8874317104719857
+    },
+    {
+      "period": "lidar.z01.b0.20170622.013000.mat",
+      "distance_D": 2,
+      "n": 201,
+      "bias_m_s": 0.6491425493951752,
+      "MAE_m_s": 0.7838877509622383,
+      "RMSE_m_s": 0.9779332361872763
+    },
+    {
+      "period": "lidar.z01.b0.20170622.013000.mat",
+      "distance_D": 3,
+      "n": 255,
+      "bias_m_s": 0.5038427329788511,
+      "MAE_m_s": 0.6301576472587344,
+      "RMSE_m_s": 0.7912895770838941
+    },
+    {
+      "period": "lidar.z01.b0.20170622.013000.mat",
+      "distance_D": 4,
+      "n": 211,
+      "bias_m_s": 0.5068064168487548,
+      "MAE_m_s": 0.572468156357475,
+      "RMSE_m_s": 0.7010766494045755
+    },
+    {
+      "period": "lidar.z01.b0.20170622.013000.mat",
+      "distance_D": 5,
+      "n": 250,
+      "bias_m_s": 0.37075950433817123,
+      "MAE_m_s": 0.5029346031582927,
+      "RMSE_m_s": 0.631053139221009
+    },
+    {
+      "period": "lidar.z01.b0.20170622.014000.mat",
+      "distance_D": 2,
+      "n": 201,
+      "bias_m_s": 0.6627217373078756,
+      "MAE_m_s": 0.8262685780723916,
+      "RMSE_m_s": 1.0285939590221855
+    },
+    {
+      "period": "lidar.z01.b0.20170622.014000.mat",
+      "distance_D": 3,
+      "n": 255,
+      "bias_m_s": 0.5037336231501683,
+      "MAE_m_s": 0.6603822087792977,
+      "RMSE_m_s": 0.882529652576908
+    },
+    {
+      "period": "lidar.z01.b0.20170622.014000.mat",
+      "distance_D": 4,
+      "n": 211,
+      "bias_m_s": 0.5949719679611173,
+      "MAE_m_s": 0.7068940451445068,
+      "RMSE_m_s": 0.9119544076458236
+    },
+    {
+      "period": "lidar.z01.b0.20170622.014000.mat",
+      "distance_D": 5,
+      "n": 250,
+      "bias_m_s": 0.5879441813489318,
+      "MAE_m_s": 0.6904032918667307,
+      "RMSE_m_s": 0.8994611506738465
+    },
+    {
+      "period": "lidar.z01.b0.20170622.015000.mat",
+      "distance_D": 2,
+      "n": 201,
+      "bias_m_s": 0.5061576532427933,
+      "MAE_m_s": 0.6711593185037443,
+      "RMSE_m_s": 0.9253878547247328
+    },
+    {
+      "period": "lidar.z01.b0.20170622.015000.mat",
+      "distance_D": 3,
+      "n": 255,
+      "bias_m_s": 0.6640012726978153,
+      "MAE_m_s": 0.7010981722914962,
+      "RMSE_m_s": 1.01653201695478
+    },
+    {
+      "period": "lidar.z01.b0.20170622.015000.mat",
+      "distance_D": 4,
+      "n": 211,
+      "bias_m_s": 0.764287999799009,
+      "MAE_m_s": 0.7927872881438441,
+      "RMSE_m_s": 1.0446197511647803
+    },
+    {
+      "period": "lidar.z01.b0.20170622.015000.mat",
+      "distance_D": 5,
+      "n": 250,
+      "bias_m_s": 0.6002358597147839,
+      "MAE_m_s": 0.6786262558017456,
+      "RMSE_m_s": 0.8751434367955477
+    },
+    {
+      "period": "lidar.z01.b0.20170703.141000.mat",
+      "distance_D": 2,
+      "n": 201,
+      "bias_m_s": 0.2608700348488343,
+      "MAE_m_s": 0.8558836108649844,
+      "RMSE_m_s": 1.0360085943624304
+    },
+    {
+      "period": "lidar.z01.b0.20170703.141000.mat",
+      "distance_D": 3,
+      "n": 255,
+      "bias_m_s": 0.2852172424299218,
+      "MAE_m_s": 0.6514611582061598,
+      "RMSE_m_s": 0.8432403952077835
+    },
+    {
+      "period": "lidar.z01.b0.20170703.141000.mat",
+      "distance_D": 4,
+      "n": 211,
+      "bias_m_s": 0.4015134019281587,
+      "MAE_m_s": 0.6556444494859267,
+      "RMSE_m_s": 0.8251595412102686
+    },
+    {
+      "period": "lidar.z01.b0.20170703.141000.mat",
+      "distance_D": 5,
+      "n": 250,
+      "bias_m_s": 0.39306580356332027,
+      "MAE_m_s": 0.6550858507575446,
+      "RMSE_m_s": 0.8224490525231499
+    }
+  ],
+  "by_distance": [
+    {
+      "distance_D": 2,
+      "common_bins": 201,
+      "total_window_bins": 576,
+      "equal_period_mean_field_errors": {
+        "n": 201,
+        "bias_m_s": 0.5691775189629525,
+        "MAE_m_s": 0.6473905141023688,
+        "RMSE_m_s": 0.9049015972386737
+      },
+      "hub_profile": {
+        "observed": {
+          "height_m": 32.0625,
+          "valid_bins": 15,
+          "center_m": -1.9866114678350546,
+          "deficit_second_moment_width_m": 9.364607322391858,
+          "maximum_deficit_fraction": 0.5696747226774594
+        },
+        "CFD": {
+          "height_m": 32.0625,
+          "valid_bins": 15,
+          "center_m": -0.19378622909156915,
+          "deficit_second_moment_width_m": 9.361945457657562,
+          "maximum_deficit_fraction": 0.3420220936718623
+        }
+      }
+    },
+    {
+      "distance_D": 3,
+      "common_bins": 255,
+      "total_window_bins": 576,
+      "equal_period_mean_field_errors": {
+        "n": 255,
+        "bias_m_s": 0.563531200781038,
+        "MAE_m_s": 0.6194707321937716,
+        "RMSE_m_s": 0.8665028680903363
+      },
+      "hub_profile": {
+        "observed": {
+          "height_m": 32.0625,
+          "valid_bins": 16,
+          "center_m": -2.520911198202348,
+          "deficit_second_moment_width_m": 10.309696657308754,
+          "maximum_deficit_fraction": 0.49561046999206315
+        },
+        "CFD": {
+          "height_m": 32.0625,
+          "valid_bins": 16,
+          "center_m": 0.4358808341101077,
+          "deficit_second_moment_width_m": 10.013422515018878,
+          "maximum_deficit_fraction": 0.2705905075022913
+        }
+      }
+    },
+    {
+      "distance_D": 4,
+      "common_bins": 211,
+      "total_window_bins": 576,
+      "equal_period_mean_field_errors": {
+        "n": 211,
+        "bias_m_s": 0.6843615242496532,
+        "MAE_m_s": 0.7013037749865799,
+        "RMSE_m_s": 0.8948735601098301
+      },
+      "hub_profile": {
+        "observed": {
+          "height_m": 32.0625,
+          "valid_bins": 14,
+          "center_m": -3.4405738947358757,
+          "deficit_second_moment_width_m": 11.339537464583046,
+          "maximum_deficit_fraction": 0.40375887254512777
+        },
+        "CFD": {
+          "height_m": 32.0625,
+          "valid_bins": 14,
+          "center_m": -1.7859045729475194,
+          "deficit_second_moment_width_m": 9.963184237435899,
+          "maximum_deficit_fraction": 0.21655257695607388
+        }
+      }
+    },
+    {
+      "distance_D": 5,
+      "common_bins": 250,
+      "total_window_bins": 576,
+      "equal_period_mean_field_errors": {
+        "n": 250,
+        "bias_m_s": 0.5681627370847547,
+        "MAE_m_s": 0.6383871620416792,
+        "RMSE_m_s": 0.7772079363810788
+      },
+      "hub_profile": {
+        "observed": {
+          "height_m": 32.0625,
+          "valid_bins": 16,
+          "center_m": -7.494824474786084,
+          "deficit_second_moment_width_m": 13.1787448272358,
+          "maximum_deficit_fraction": 0.32223494972748
+        },
+        "CFD": {
+          "height_m": 32.0625,
+          "valid_bins": 16,
+          "center_m": -4.5880867318961425,
+          "deficit_second_moment_width_m": 11.156912622864922,
+          "maximum_deficit_fraction": 0.177705054037544
+        }
+      }
+    }
+  ],
+  "hub_profile_definition": "At the 32.0625m bin center, positive deficit is max(1-U/8.7,0); center and second-moment width use only the common observed crosswind bins. These are coverage-limited descriptors, not complete-wake fitted widths.",
+  "secondary_period_variability_summary": {
+    "n_groups": 24,
+    "bias_m_s": 0.5963082452695997,
+    "MAE_m_s": 0.7629708156479124,
+    "RMSE_m_s": 0.9835534295519951,
+    "RMSE_divided_by_prescribed_hub_speed": 0.1130521183393098,
+    "normalization_m_s": 8.7,
+    "normalization_kind": "published ensemble hub speed",
+    "interpretation": "Same prescribed ensemble CFD compared with individual periods; includes between-period variability, not matched-condition model accuracy."
+  },
+  "primary_ensemble_mean_accuracy": {
+    "n_periods": 6,
+    "n_distance_groups": 4,
+    "common_bins_by_distance": [
+      201,
+      255,
+      211,
+      250
+    ],
+    "bias_m_s": 0.5963082452695997,
+    "MAE_m_s": 0.6516380458311,
+    "RMSE_m_s": 0.8623405629522565,
+    "RMSE_divided_by_prescribed_hub_speed": 0.09911960493704099,
+    "weighting": "Form equal-period observed and actual-location CFD mean for each bin first; equal-bin means within each distance; equal four-distance means of MSE, then square root.",
+    "normalization_m_s": 8.7,
+    "normalization_kind": "published ensemble hub speed"
+  },
+  "numerical_diagnostics": {
+    "iterations": 303,
+    "convergence_status": "SIMPLE residualControl reported convergence",
+    "last_50_iteration_Ux_probe_range_m_s": [
+      5.26000000888871e-07,
+      3.283999999936782e-06,
+      8.248000000321554e-06,
+      1.3615999999494477e-05,
+      2.506700000015627e-05,
+      4.608099999980908e-05
+    ],
+    "final_U_probe_vectors": [
+      [
+        8.717050351,
+        -0.008874280091,
+        0.01377331812
+      ],
+      [
+        5.774212701,
+        0.1230532559,
+        -0.01909750865
+      ],
+      [
+        5.62008906,
+        -0.01934933316,
+        0.002026593926
+      ],
+      [
+        6.251173703,
+        -0.01820499904,
+        -0.006780403916
+      ],
+      [
+        6.751643399,
+        -0.01335032308,
+        -0.01056987095
+      ],
+      [
+        7.104025342,
+        -0.009093874427,
+        -0.009539795709
+      ]
+    ],
+    "inlet_flux_m3_s": -410477.67584,
+    "outlet_flux_m3_s": 410477.67582,
+    "absolute_flux_imbalance_over_inlet": 4.872366719080832e-11,
+    "cells": 274760,
+    "selected_rotor_cells": 96,
+    "selected_rotor_volume_m3": 3690.5625,
+    "geometric_disk_cylinder_volume_m3": 3864.7480125379934,
+    "selected_volume_note": "Selected cells lie in the uniform innermost refinement; native V_i/totalV weights sum to one.",
+    "mesh_OK": true,
+    "force_monitor_U_m_s": [
+      8.7170503532,
+      -0.0088742800189,
+      0.013773314848
+    ],
+    "disk_volume_mean_U_m_s": [
+      6.1649305084,
+      4.4541168549e-11,
+      -0.036832290355
+    ],
+    "source_thrust_kinematic_m4_s2": 16733.675858,
+    "physical_thrust_N": 17068.34937516,
+    "source_formula_relative_error": 9.785382930703613e-12,
+    "force_direction_check": "upstream monitoring flow positive x; disk and downstream probes have lower Ux, confirming momentum sink",
+    "force_density_note": "simpleFoam native source uses unit density; multiply logged thrust by chosen density for N."
+  },
+  "model_limitations": [
+    "Tower/nacelle drag omitted in this first pilot; retained display geometry is not a force model.",
+    "Neutral equilibrium k differs from measured component variance and published horizontal TI.",
+    "Uniform initial field; equilibrium inlet is transported during convergence.",
+    "Flat ground, zero tilt/yaw and no swirl; averaged near-neutral comparison.",
+    "No mesh/domain independence established by this pilot."
+  ],
+  "stage_costs": {
+    "mesh": {
+      "stage": "mesh",
+      "elapsed_wall_seconds": 4.0661451658234,
+      "returncode": 0,
+      "container_cpu_limit": 3,
+      "container_memory_limit_bytes": 5368709120,
+      "image": "sha256:7df8c49ff2f966deb0d8afba54a5deb19befc93ea4346e974f0f13869572c289",
+      "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      "architecture": "arm64",
+      "solver": "OpenCFD v2306 build fbf00d6b-20230626 linuxARM64GccDPInt32Opt",
+      "timing_scope": "Host elapsed includes container startup, sourcing and complete stage command.",
+      "memory_scope": "cgroup v2 memory.peak includes cache; not process RSS",
+      "timeout_seconds": 600,
+      "host_model": "Mac16,5",
+      "host_physical_memory_bytes": 51539607552,
+      "source_lock_sha256": "9777c4b0026910194eb62868b542e45a6c19e81e582bf0104e59b921601b8885",
+      "cpu_usage_usec": 3740121,
+      "peak_cgroup_memory_bytes": 308523008,
+      "cpu_hours": 0.0010389225
+    },
+    "solve": {
+      "stage": "solve",
+      "elapsed_wall_seconds": 45.826632084092125,
+      "returncode": 0,
+      "container_cpu_limit": 3,
+      "container_memory_limit_bytes": 5368709120,
+      "image": "sha256:7df8c49ff2f966deb0d8afba54a5deb19befc93ea4346e974f0f13869572c289",
+      "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      "architecture": "arm64",
+      "solver": "OpenCFD v2306 build fbf00d6b-20230626 linuxARM64GccDPInt32Opt",
+      "timing_scope": "Host elapsed includes container startup, sourcing and complete stage command.",
+      "memory_scope": "cgroup v2 memory.peak includes cache; not process RSS",
+      "timeout_seconds": 1200,
+      "host_model": "Mac16,5",
+      "host_physical_memory_bytes": 51539607552,
+      "source_lock_sha256": "9777c4b0026910194eb62868b542e45a6c19e81e582bf0104e59b921601b8885",
+      "cpu_usage_usec": 128257403,
+      "peak_cgroup_memory_bytes": 569810944,
+      "cpu_hours": 0.03562705638888889
+    },
+    "sample": {
+      "stage": "sample",
+      "elapsed_wall_seconds": 2.941830625059083,
+      "returncode": 0,
+      "container_cpu_limit": 3,
+      "container_memory_limit_bytes": 5368709120,
+      "image": "sha256:7df8c49ff2f966deb0d8afba54a5deb19befc93ea4346e974f0f13869572c289",
+      "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      "architecture": "arm64",
+      "solver": "OpenCFD v2306 build fbf00d6b-20230626 linuxARM64GccDPInt32Opt",
+      "timing_scope": "Host elapsed includes container startup, sourcing and complete stage command.",
+      "memory_scope": "cgroup v2 memory.peak includes cache; not process RSS",
+      "timeout_seconds": 600,
+      "host_model": "Mac16,5",
+      "host_physical_memory_bytes": 51539607552,
+      "source_lock_sha256": "9777c4b0026910194eb62868b542e45a6c19e81e582bf0104e59b921601b8885",
+      "cpu_usage_usec": 2785926,
+      "peak_cgroup_memory_bytes": 297357312,
+      "cpu_hours": 0.0007738683333333333
+    },
+    "total_elapsed_wall_seconds": 52.83460787497461,
+    "total_cpu_hours": 0.037439847222222225,
+    "total_timing_scope": "Meshing + solve/decompose/reconstruct + native sampling, each including container startup; excludes source acquisition, preparation and this observational assessment.",
+    "evaluation_wall_seconds": 0.5314766659867018,
+    "complete_assessment_wall_seconds": 1.2274771658703685
+  }
+}

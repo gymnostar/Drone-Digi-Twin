@@ -15,6 +15,53 @@ Targets were fixed before testing in the [frozen protocol](poc-protocol.json): a
 
 **Released for drone work:** N (0°) and NE (45°) coupled wind fields on a common grid. No other heading is validated, and there is one inflow speed.
 
+## Turbine-only wind lookup and energy comparison
+
+The Niigata scene has no measured wind at flight height, so drone energy work uses the isolated SWiFT turbine. Its inflow and wake are measured. On flat ground the rotor turns into the wind, so a single solved field covers every direction by rotation. Only hub speed needs separate runs.
+
+**Lookup.** `turbine/lookup.py` answers `wind(p, V, direction)`. The commands below need a Python environment with NumPy, SciPy and Matplotlib, for example `uv venv .venv && uv pip install --python .venv numpy scipy matplotlib`.
+
+```bash
+.venv/bin/python scenes/turbine/lookup.py query 0 0 -100 32.1 --speed 8.7
+```
+
+The arguments are the direction the wind comes **from** (degrees), then metres east, north and above the ground, with the tower base at the origin. The query above reports wind blowing south at about 6.6 m/s, inside the wake 100 m downwind.
+
+- **Speeds:** three runs at 6, 8.7 and 11 m/s. Speeds in between are interpolated linearly and have not been checked. 11 m/s is the top of the rotor table.
+- **Mesh and closure:** level 2 (about 3.4 m cells in the wake), plus 1.7 m cells below 6.75 m height, with the realizable k-epsilon turbulence model. The grid has 275k cells and solves in about 45 s.
+- **Near-ground accuracy:** the upstream profile is within 0.5% of the log law at 5, 10 and 20 m. Values below about 2.5 m are still too slow.
+- **Outside the CFD box:** the box is 135 m upstream, 405 m downstream and 135 m to each side. Outside it, the lookup returns the undisturbed inflow profile and status 1.
+- **Lidar check:** at 8.7 m/s the wake error is 0.86 m/s RMSE, and the simulated wake is still too fast by 0.60 m/s. Standard k-epsilon on the same mesh scored 1.12 m/s (`turbine/results/lookup-L2G-U8.7`). The 6 and 11 m/s fields have no measurement check.
+- **Rebuild:** run `turbine/scripts/prepare.py --level 2 --ground-band --closure realizableKE --roughness 0.011591889764160765 --uhub <V>`, then the `mesh`, `solve`, `sample` and `lookup` stages of `run.py`, then `export_lookup.py`.
+
+**Energy comparison.** `planner/compare.py` plans three paths between fixed endpoints in a 3D grid around the turbine:
+
+- the **shortest** path;
+- a **still-air** plan, which is the cheapest path in still air and does not know the wind;
+- a **wind-aware** plan, which is the cheapest path in the CFD wind.
+
+All three are scored the same way with Henry's drone power and battery model (`planner/energy.py` and `battery.py`, copied unchanged), at 10 m/s ground speed.
+
+The value of the wind map is the saving of the wind-aware plan over the still-air plan. Comparing against the shortest path mixes in the cost of climbing over the rotor.
+
+```bash
+.venv/bin/python scenes/planner/compare.py
+```
+
+| Saving of the wind-aware plan over the still-air plan (mean) | 6 m/s | 8.7 m/s | 11 m/s |
+|---|---|---|---|
+| Drone drag as modelled | 0.08% | 0.15% | 0.26% |
+| Drag doubled | 0.94% | 1.72% | 3.19% |
+
+- With the modelled drag, the wind map changes the route in only 6 of the 72 obstacle-free cases (22 with drag doubled).
+- On the pair through the turbine, the wind-aware plan is worse than the still-air plan in 18 of 72 cases, by up to 1.8%. The planner is optimal only on its 10 m grid, with wind read at each edge midpoint, followed by greedy shortcuts. Scoring samples the wind every metre along the final path. Reading three points per edge still leaves 16 such cases, so the grid and the greedy shortcuts, not the wind sampling, are the likely cause; this has not been isolated.
+- The standard k-epsilon field (1.12 m/s lidar error) gave nearly the same table, so the result does not hinge on the closure.
+- A single wake covers a small part of a 500 m route, and these savings are smaller than the CFD error against the lidar.
+- The benefit grows with wind speed and drag, which matches the trend Arthur's reference paper reports.
+- The model assumes steady wind, steady level flight with no acceleration, and generic drone parameters.
+
+Results are in `planner/results/`: one row per case in `comparison.csv`, the tables in `summary.json`, and one path figure in `paths.png`.
+
 ## Query a coupled wind field
 
 Each compressed CSV holds steady mean wind at fixed positions, with inflow metadata and a valid-air column. Positions are local east and north coordinates in metres with height above flat ground. Velocity components point east, north and up, in m/s. Wind direction is the meteorological **from** angle. The grid covers east −200 to 200 m and north −450 to 200 m at 5 m spacing, at heights 5, 10, 20, 32.1, 40, 60 and 80 m. The inflow is 8.7 m/s at 32.1 m with roughness length 0.01158 m. See the [campaign settings](joint/lookup/campaign.json) and [field index](joint/lookup/index.json).
