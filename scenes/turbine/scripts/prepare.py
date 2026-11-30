@@ -264,6 +264,16 @@ relaxationFactors {fields {p .3;} equations {U .7; k .7; epsilon .7;}}
 type sets; libs (sampling); interpolationScheme cellPoint; setFormat raw;
 fields (U k); sets {grid {type cloud; axis xyz; points (
 '''+'\n'.join(cloud)+');}}')
+    # Drone wind lookup: a regular turbine-frame grid inset from the walls, plus an inflow column.
+    lookup_axes = ([-132.5+5*i for i in range(108)], [-132.5+5*j for j in range(54)],
+                   [1., *[2.5*i for i in range(1, 25)], *[60.+5*i for i in range(1, 17)]])
+    lookup = [f'({x:g} {y:g} {z:g})' for x in lookup_axes[0] for y in lookup_axes[1] for z in lookup_axes[2]]
+    inflow = [f'(-132.5 0 {z:g})' for z in [.5+i for i in range(162)]]
+    put('system/sampleLookup', 'dictionary', 'sampleLookup', '''
+type sets; libs (sampling); interpolationScheme cellPoint; setFormat raw;
+fields (U); sets {
+lookup {type cloud; axis xyz; points (
+'''+'\n'.join(lookup)+');}\ninflow {type cloud; axis xyz; points (\n'+'\n'.join(inflow)+');}\n}')
     write_every = 2000 if protocol is not None else 200
     put('system/controlDict', 'dictionary', 'controlDict', f'''
 application simpleFoam; startFrom startTime; startTime 0; stopAt endTime;
