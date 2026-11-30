@@ -1,10 +1,10 @@
 #!/bin/zsh
 set -e
 cd -- "${0:A:h}"
-scene="${1:-joint-baseline}"
+scene="${1:-turbine-reference}"
 case "$scene" in
-  joint-baseline|turbine-reference) ;;
-  *) print 'Choose joint-baseline or turbine-reference'; exit 1 ;;
+  turbine-reference) ;;
+  *) print 'Choose turbine-reference'; exit 1 ;;
 esac
 apps=(/Applications/ParaView*.app(N))
 if (( ${#apps} == 0 )); then

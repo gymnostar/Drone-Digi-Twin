@@ -1,16 +1,4 @@
 {
-  "joint-baseline": {
-    "source_case": "scenes/joint/runs/poc-N-baseline-common",
-    "saved_SIMPLE_iteration": 364.0,
-    "cells": 422894,
-    "U_magnitude_range_m_s": [
-      0.026436774738306683,
-      11.312269246480321
-    ],
-    "volume_file": "joint-baseline.vtu",
-    "volume_bytes": 20256969,
-    "display": "Actual saved velocity fields; slices and streamlines interpolate the steady mean flow. Source disk is a location marker, not blade geometry."
-  },
   "turbine-reference": {
     "source_case": "scenes/turbine/runs/poc-studio-development-reference",
     "saved_SIMPLE_iteration": 464.0,

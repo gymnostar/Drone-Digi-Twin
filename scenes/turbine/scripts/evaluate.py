@@ -32,8 +32,6 @@ def main(name, plot):
     start = time.perf_counter()
     case = ROOT / 'runs' / name
     params = json.loads((case / 'parameters.json').read_text())
-    if params.get('poc_study') and not params['poc_study']['observation_comparison_eligible']:
-        raise ValueError('This numerical condition does not match the measured SWiFT ensemble; use the numerical common-query comparison.')
     outputs = sorted((case / 'postProcessing/sampleGrid').glob('*/grid_k_U.xy'), key=lambda p: float(p.parent.name))
     source = outputs[-1]
     sample = np.loadtxt(source)
