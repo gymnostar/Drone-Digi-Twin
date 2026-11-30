@@ -82,8 +82,8 @@ def lookup_meta(wind):
         return None
     return [{"hub_speed_m_s": m.get("hub_speed_m_s"), "run": m.get("run"), "source_commit": m.get("source_commit"),
              "mesh_level": m.get("mesh_level"), "closure": m.get("closure"),
-             "lidar_RMSE_m_s": m.get("lidar_comparison", {}).get("RMSE_m_s"),
-             "lidar_bias_m_s": m.get("lidar_comparison", {}).get("bias_m_s")} for m in meta]
+             "lidar_RMSE_m_s": (m.get("lidar_comparison") or {}).get("RMSE_m_s"),
+             "lidar_bias_m_s": (m.get("lidar_comparison") or {}).get("bias_m_s")} for m in meta]
 
 
 def plan(lat, cost, start, goal, wind, hub, deg, mode, drone):
