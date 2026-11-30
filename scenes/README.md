@@ -35,6 +35,8 @@ For a planner that receives an arbitrary heading, use `heading`. It never invent
 | Strictly between 0° and 45° | The nearest released field, unrotated; 22.5° goes to N | `nearest_released_unvalidated` |
 | Anything else | An error; no field is returned | — |
 
+No accuracy has been measured between the released headings: treat a `nearest_released_unvalidated` value as a placeholder for testing a planner, not as wind for that heading.
+
 ```sh
 python3 scenes/joint/lookup.py heading 30 0 -350 20
 ```
@@ -120,7 +122,7 @@ For NE the weakest region is the building wake at 4.56% of inflow (0.397 m/s, 5,
 
 ## Estimating wind between two headings
 
-`estimate` blends the N and NE vectors at each position (along and across the inflow) and rotates the result, for angles 0° to 45°. It has **no accuracy score**.
+`estimate` blends the N and NE vectors at each position (along and across the inflow) and rotates the result, for angles 0° to 45°. It has **no accuracy score**. The rotor force also falls on different cells by heading (2,184 for N, 1,810 for NE), which adds numerical uncertainty to comparisons between headings and to this blend.
 
 ```sh
 python3 scenes/joint/lookup.py estimate scenes/joint/lookup/N.csv.gz scenes/joint/lookup/NE.csv.gz 22.5 0 -350 20
@@ -128,14 +130,14 @@ python3 scenes/joint/lookup.py estimate scenes/joint/lookup/N.csv.gz scenes/join
 
 The reserved 22.5° (NNE) and 11.25° references never met the strict convergence limits, and **this line of work is closed**. Northwest (315°) also timed out: its solve stopped at 600 s after 975 iterations with residuals above the limits. A direct query took 0.14 µs and this estimate 0.71 µs on Studio ([timings](joint/lookup/query-timing.json)). Verdicts: [NNE SIMPLEC](joint/results/table-NNE-corners/solve-verdict.json), [NNE SIMPLE](joint/results/table-NNE-simple/solve-verdict.json), [11.25°](joint/results/table-NbE-corner/solve-verdict.json), [NW](joint/results/table-NW-oriented/solve-verdict.json).
 
-The four NNE recovery trials and the checkpoint and residual diagnostics were removed from the working tree; their scripts, records and full write-up are in commit `8b3f155`. Paths to them in the campaign settings refer to that commit.
+The four NNE recovery trials and the checkpoint and residual diagnostics were removed from the working tree; their scripts, records and full write-up are in commit `8b3f155`. Among them, the pre-registered NNE run with SIMPLEC equations relaxed by 0.9 completed 936 iterations and failed: crosswind-velocity residual 2.67 × 10⁻⁴, 27 times its limit.
 
 ## Checks against measurements
 
 - **Niigata tunnel, early north-wind pilot:** speed-ratio RMSE about 0.198 on 77/80 samples, with unresolved inlet and turbulence metadata. [Plot](buildings/check-niigata-tunnel.png) · [Metrics](buildings/results/baseline-metrics.json)
 - **SWiFT lidar:** the initial standard-k–epsilon wake RMSE is about 1.11 m/s. Those periods were already used in development. [Plot](turbine/check-swift-wake.png)
 
-There are no measurements of the combined scene.
+There are no measurements of the combined scene, and no three-level mesh-refinement trend for the coupled study.
 
 ## Rebuild a field
 

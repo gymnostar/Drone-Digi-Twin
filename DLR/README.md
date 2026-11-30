@@ -2,7 +2,7 @@
 
 Henry's work on the DLR scene (`dlr_site_*_mm(1).stl` in the repo root). The site is DLR Oberpfaffenhofen, next to the EDMO airfield.
 
-The wind view is a horizontal slice, which only affects how the result is shown: `simpleFoam` computes the full 3D field. Change the height with `SLICE_Z=35 pvpython scripts/wind_view.py out.png` (z = 0 is not the ground, which sits at about 13–25 m). The mesh study report is [meshStudy/report/mesh_study.pdf](meshStudy/report/mesh_study.pdf). Pictures are written by the scripts and are not stored in Git.
+The wind view is a horizontal slice, which only affects how the result is shown: `simpleFoam` computes the full 3D field. Change the height with `SLICE_Z=35 pvpython scripts/wind_view.py out.png` (z = 0 is not the ground, which sits at about 13–25 m). The mesh study report is [meshStudy/report/mesh_study.pdf](meshStudy/report/mesh_study.pdf). The mesh study pictures are written by its scripts from locally run cases and are mostly not stored in Git.
 
 ## What is here
 
