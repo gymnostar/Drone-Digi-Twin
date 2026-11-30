@@ -32,6 +32,10 @@ class SwiftWind:
             for key in 'xyz':
                 if not np.array_equal(run[key], first[key]):
                     raise ValueError('All lookup runs must share one grid.')
+        for run in runs:
+            # Speed blending multiplies every run by its weight, so a NaN in any run would leak into all queries.
+            if not (np.isfinite(run['U']).all() and np.isfinite(run['inflow_U']).all()):
+                raise ValueError(f"Lookup run at {run['speed']} m/s contains missing values; re-export it.")
         self.x, self.y, self.z = first['x'], first['y'], first['z']
         self.speeds = tuple(r['speed'] for r in runs)
         self.fields = [r['U'] for r in runs]

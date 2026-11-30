@@ -18,7 +18,9 @@ from energy import ZENG2019, best_energy_per_metre, energy_per_metre
 from wind import HUB_HEIGHT, ROTOR_DIAMETER, to_turbine_frame
 
 V_GROUND = 10.0     # m/s, fixed ground speed for the fixed-speed comparison
-CHECK_STEP = 1.0    # m, sample spacing for segment collision checks
+CHECK_STEP = 1.0    # m, sample spacing for segment collision checks. A segment can clip an inflated
+                    # obstacle corner between samples; the worst case found on the lattice is 0.18 m into the
+                    # 10 m margin, so treat the guaranteed clearance as the margin minus about 0.2 m.
 
 
 @dataclass(frozen=True)
