@@ -6,8 +6,15 @@ Usage (needs numpy + h5py, so use the local venv):
 Creates scenes/hafencity/runs/<name>/ with the closed city STL (geometry.py),
 blockMesh/snappyHexMesh dictionaries, realizableKE + SIMPLEC setup, an
 atmBoundaryLayer inlet fitted to the wind-tunnel inflow profile, and
-system/sampleStations (175 station points + 2 INFLOW points, z = h + 4.75 m
-in the PALM frame, wind along +x).  Then run scripts/run.py mesh|solve|sample.
+system/sampleStations (173 station points + 2 INFLOW points, z = h + 4.75 m
+in the PALM frame, wind along +x).  Then run scripts/run.py mesh|solve|sample
+and scripts/evaluate.py.
+
+Data (CC BY 3.0, Gronemeier et al. 2021, https://doi.org/10.25835/0015082):
+put the wind-tunnel measurement and simulation-input zips in data/raw/ and
+unzip them there and into data/extracted/ respectively (both git-ignored):
+    unzip data/raw/measurement_data_wind_tunnel_palm6_evaluation_gmd_2021.zip -d data/raw
+    unzip data/raw/simulation_input_data_palm6_evaluation_gmd_2021.zip -d data/extracted
 """
 import argparse
 import json
