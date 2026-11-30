@@ -12,7 +12,6 @@ ROOT=(Path(os.environ['DRONE_VIEW_DIR']).resolve() if 'DRONE_VIEW_DIR' in os.env
 PROJECT=ROOT.parents[1]
 SCENES={
     'joint-baseline':('scenes/joint/runs/poc-N-baseline-common',True),
-    'turbine-cheap':('scenes/turbine/runs/poc-studio-development-strict-cheap',False),
     'turbine-reference':('scenes/turbine/runs/poc-studio-development-reference',False),
 }
 
@@ -103,7 +102,7 @@ if '--build' in sys.argv:
     print(json.dumps(checks,indent=2))
 else:
     name=os.environ.get('DRONE_VIEW','joint-baseline')
-    if name not in SCENES:raise ValueError('Choose joint-baseline, turbine-cheap or turbine-reference')
+    if name not in SCENES:raise ValueError('Choose joint-baseline or turbine-reference')
     LoadState(str(ROOT/f'{name}.pvsm'),data_directory=str(ROOT),restrict_to_data_directory=True)
     # A view can render offscreen yet remain absent from the GUI workspace.
     for view in GetRenderViews():

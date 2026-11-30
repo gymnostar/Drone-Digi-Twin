@@ -103,7 +103,7 @@ The wind-map cost and accuracy study is in `scenes/`:
 
 - [Query the Niigata and SWiFT wind table](scenes/README.md#query-a-coupled-wind-field) at a fixed position and inflow direction.
 - [Study explanation and results](scenes/README.md): what was done, implementation choices, limitations and next steps.
-- [Open the simulations in 3D](scenes/review-export/Open3D.command): interactive ParaView views of the coupled building/turbine flow and isolated turbine cases.
+- [Open the simulations in 3D](scenes/review-export/Open3D.command): interactive ParaView views of the coupled building/turbine flow and the isolated turbine.
 - [Cases and evidence](scenes/): preparation scripts, numerical checks and recorded metrics.
 
 ## DLR work
@@ -113,4 +113,4 @@ Henry contributed the `DLR/` folder:
 - [DLR/README.md](DLR/README.md): what was done, how to run it, assumptions and open points.
 - [DLR/windCase/](DLR/windCase/): OpenFOAM v2306 case for the DLR Oberpfaffenhofen scene (no turbine yet). Run `Allrun.noturbine`.
 - [DLR/wind-data/](DLR/wind-data/README.md): 2016–2025 wind reports from the EDMO airfield, plus the DLR weather station as a validation candidate.
-- [DLR/results/](DLR/results/): wind pictures. For the 3D view, use `DLR/Open Wind View.command` on macOS with ParaView 6.2.
+- For the 3D view, run the case, then use `DLR/Open Wind View.command` on macOS with ParaView 6.2.
