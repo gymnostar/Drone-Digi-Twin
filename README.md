@@ -96,13 +96,13 @@ Therefore, simplify geometry for CFD while retaining relevant details for RF pro
 **Long-term objective:** Integrate CFD wind fields, RF propagation maps, and autonomous mission planning into a digital twin for energy-aware drone navigation in complex environments.
 
 
-## Turbine work
+## Wind scenes
 
-The wind lookup and energy comparison are in `scenes/`. The Niigata scene was removed in favour of a real-district scene still to be added.
+The wind scenes, wind lookup and energy comparison are in `scenes/`: the SWiFT turbine and the Hamburg HafenCity district. The Niigata scene was removed.
 
 - [Query the SWiFT turbine wind table](scenes/README.md#turbine-only-wind-lookup-and-energy-comparison) at a position, speed and inflow direction.
 - [Study explanation and results](scenes/README.md): what was done, implementation choices and limitations.
-- [Open the turbine simulation in 3D](scenes/review-export/Open3D.command): interactive ParaView view of the isolated turbine.
+- [HafenCity building scene](scenes/README.md#hafencity-building-scene): wind-tunnel data, run steps and first comparison.
 - [Cases and evidence](scenes/): preparation scripts, numerical checks and recorded metrics.
 
 ## DLR work

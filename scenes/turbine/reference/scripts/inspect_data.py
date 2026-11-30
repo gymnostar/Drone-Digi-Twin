@@ -1,6 +1,6 @@
 """Audit the released neutral data; no flow simulation or model fitting.
 
-Requires NumPy/SciPy (available in the QGIS Python bundle). All populations and
+Requires NumPy and SciPy. All populations and
 exclusions are recorded in data-quality.json. Finite lidar samples are availability,
 not an independent certification of the publisher's physical quality control.
 """

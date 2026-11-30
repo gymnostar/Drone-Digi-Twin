@@ -1,0 +1,255 @@
+"""Build the coarse steady-RANS reference case for Hamburg HafenCity, wind from 110 deg.
+
+Usage (needs numpy + h5py, so use the local venv):
+    scenes/hafencity/.venv-local/bin/python -I scenes/hafencity/scripts/prepare.py --name ref1
+
+Creates scenes/hafencity/runs/<name>/ with the closed city STL (geometry.py),
+blockMesh/snappyHexMesh dictionaries, realizableKE + SIMPLEC setup, an
+atmBoundaryLayer inlet fitted to the wind-tunnel inflow profile, and
+system/sampleStations (173 station points + 2 INFLOW points, z = h + 4.75 m
+in the PALM frame, wind along +x).  Then run scripts/run.py mesh|solve|sample
+and scripts/evaluate.py.
+
+Data (CC BY 3.0, Gronemeier et al. 2021, https://doi.org/10.25835/0015082):
+put the wind-tunnel measurement and simulation-input zips in data/raw/ and
+unzip them there and into data/extracted/ respectively (both git-ignored):
+    unzip data/raw/measurement_data_wind_tunnel_palm6_evaluation_gmd_2021.zip -d data/raw
+    unzip data/raw/simulation_input_data_palm6_evaluation_gmd_2021.zip -d data/extracted
+"""
+import argparse
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+import geometry  # noqa: E402
+
+RAW = ROOT / 'data/raw/wind_tunnel'
+# Frame origin and rotation (PALM rotation_angle 200 deg); E_UTM/N_UTM arrays in the file are not used.
+E0, N0 = 571029.51009157, 5932568.26692338
+EX = (math.sin(math.radians(290)), math.cos(math.radians(290)))
+EY = (math.sin(math.radians(200)), math.cos(math.radians(200)))
+QUAY = 4.75                      # heights in the tunnel files are measured from quay level
+UREF, ZREF, Z0, KAPPA, CMU = 10., 50. + QUAY, 0.66, 0.41, 0.09
+Z0_GROUND = 0.01
+# Domain: split at 3456 so that the rough `upstream` patch ends on a base-cell face (about x = 3450).
+XS = [3296., 3456., 5600.]
+YB = (400., 2160.)
+ZTOP = 400.
+BASE = 16.
+
+
+def foam(kind, obj, body):
+    return (f'FoamFile {{ version 2.0; format ascii; class {kind}; object {obj}; }}\n'
+            + body.strip() + '\n')
+
+
+def frame_xy(e, n):
+    de, dn = e - E0, n - N0
+    return de * EX[0] + dn * EX[1], de * EY[0] + dn * EY[1]
+
+
+def stations():
+    """name -> list of (height above quay, x, y) in the PALM frame."""
+    out = {}
+    for line in (RAW / 'Messpunkte_WR110.txt').read_text().splitlines():
+        if line.startswith('#') or not line.strip():
+            continue
+        tag, e, n, h = line.split(',')
+        x, y = frame_xy(float(e), float(n))
+        out.setdefault(tag.split('_110')[0], []).append((float(h), x, y))
+    return out
+
+
+def fit_inflow():
+    """Fit displacement d of U = u*/k ln((z-d+z0)/z0), z0 fixed, to the tunnel profile (z above quay)."""
+    d = np.loadtxt(RAW / 'inflow_profile.txt', comments='#')
+    z, u = d[:, 0] + QUAY, d[:, 10]                      # u_mean_adjust, normalised by the tunnel U_ref
+    best = None
+    for disp in np.arange(0., 40., 0.05):
+        m = np.log((z - disp + Z0) / Z0)
+        s = (m @ u) / (m @ m)                            # overall scale is free (U_ref is a free choice here)
+        r = float(np.sqrt(np.mean((s * m - u) ** 2)))
+        if best is None or r < best[0]:
+            best = (r, float(disp), float(s))
+    r, disp, s = best
+    ustar = KAPPA * UREF / math.log((ZREF - disp + Z0) / Z0)
+    return dict(d_m=disp, z0_m=Z0, ustar_m_s=ustar, rmse_normalised_speed=r,
+                profile_scale_at_zref=s * math.log((ZREF - disp + Z0) / Z0),
+                note='z = profile height + 4.75 m; fit over 17 points z 20-375 m; Uref 10 m/s imposed at 54.75 m')
+
+
+def main(name):
+    started = time.perf_counter()
+    if Path(name).name != name:
+        raise ValueError('Run name must be one directory name.')
+    case = ROOT / 'runs' / name
+    if case.exists():
+        raise FileExistsError(f'Run exists: {case}; choose another --name')
+    for sub in ['0', 'constant/triSurface', 'system']:
+        (case / sub).mkdir(parents=True)
+
+    def put(rel, kind, obj, text):
+        (case / rel).write_text(foam(kind, obj, text))
+
+    geo = geometry.main(case / 'constant/triSurface')
+    (case / 'constant/triSurface/height2m.npy').rename(case / 'height2m.npy')
+    fit = fit_inflow()
+    d, ustar = fit['d_m'], fit['ustar_m_s']
+    k = ustar ** 2 / math.sqrt(CMU)
+    eps = ustar ** 3 / (KAPPA * (ZREF - d + Z0))
+    nx1, nx2, ny, nz = round((XS[1] - XS[0]) / BASE), round((XS[2] - XS[1]) / BASE), round((YB[1] - YB[0]) / BASE), round(ZTOP / BASE)
+    params = dict(name=name, wind_from_deg=110, uref_m_s=UREF, zref_m=ZREF, quay_m=QUAY, inflow_fit=fit,
+                  ground_z0_m=Z0_GROUND, upstream_z0_m=Z0, closure='realizableKE', scheme='upwind',
+                  base_cell_m=BASE, base_cells=[nx1 + nx2, ny, nz], domain=dict(x=[XS[0], XS[2]], y=list(YB), z=[0, ZTOP]),
+                  geometry=geo, k_inlet_ref=k, eps_inlet_ref=eps)
+    (case / 'parameters.json').write_text(json.dumps(params, indent=2) + '\n')
+
+    put('system/blockMeshDict', 'dictionary', 'blockMeshDict', f'''
+convertToMeters 1;
+vertices (({XS[0]:g} {YB[0]:g} 0) ({XS[1]:g} {YB[0]:g} 0) ({XS[2]:g} {YB[0]:g} 0)
+ ({XS[0]:g} {YB[1]:g} 0) ({XS[1]:g} {YB[1]:g} 0) ({XS[2]:g} {YB[1]:g} 0)
+ ({XS[0]:g} {YB[0]:g} {ZTOP:g}) ({XS[1]:g} {YB[0]:g} {ZTOP:g}) ({XS[2]:g} {YB[0]:g} {ZTOP:g})
+ ({XS[0]:g} {YB[1]:g} {ZTOP:g}) ({XS[1]:g} {YB[1]:g} {ZTOP:g}) ({XS[2]:g} {YB[1]:g} {ZTOP:g}));
+blocks (hex (0 1 4 3 6 7 10 9) ({nx1} {ny} {nz}) simpleGrading (1 1 1)
+        hex (1 2 5 4 7 8 11 10) ({nx2} {ny} {nz}) simpleGrading (1 1 1));
+edges ();
+boundary (
+ inlet {{type patch; faces ((0 6 9 3));}}
+ outlet {{type patch; faces ((2 5 11 8));}}
+ sides {{type patch; faces ((0 1 7 6) (1 2 8 7) (3 9 10 4) (4 10 11 5));}}
+ top {{type patch; faces ((6 7 10 9) (7 8 11 10));}}
+ upstream {{type wall; faces ((0 3 4 1));}}
+ ground {{type wall; faces ((1 4 5 2));}}
+);
+mergePatchPairs ();
+''')
+    put('system/snappyHexMeshDict', 'dictionary', 'snappyHexMeshDict', f'''
+castellatedMesh true; snap true; addLayers false;
+geometry {{
+ city.stl {{type triSurfaceMesh; name city;}}
+ box {{type searchableBox; min (3450 600 -1); max (5300 1950 90);}}
+}}
+castellatedMeshControls
+{{
+ maxLocalCells 4000000; maxGlobalCells 6000000; minRefinementCells 0;
+ nCellsBetweenLevels 2; maxLoadUnbalance 0.2; features ();
+ refinementSurfaces {{city {{level (2 2); patchInfo {{type wall;}}}}}} resolveFeatureAngle 30;
+ refinementRegions {{box {{mode inside; levels ((1e15 1));}}}}
+ locationInMesh (3400 1000 200); allowFreeStandingZoneFaces true;
+}}
+snapControls {{nSmoothPatch 3; tolerance 2; nSolveIter 30; nRelaxIter 5; nFeatureSnapIter 10;
+ implicitFeatureSnap false; explicitFeatureSnap false;}}
+addLayersControls {{relativeSizes true; layers {{}} expansionRatio 1.2; finalLayerThickness .3; minThickness .1;
+ nGrow 0; featureAngle 60; nRelaxIter 5; nSmoothSurfaceNormals 1; nSmoothNormals 3; nSmoothThickness 10;
+ maxFaceThicknessRatio .5; maxThicknessToMedialRatio .3; minMedianAxisAngle 90; nBufferCellsNoExtrude 0; nLayerIter 50;}}
+meshQualityControls {{maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewness 4;
+ maxConcave 80; minVol 1e-13; minTetQuality 1e-15; minArea -1; minTwist .02;
+ minDeterminant .001; minFaceWeight .02; minVolRatio .01; minTriangleTwist -1;
+ nSmoothScale 4; errorReduction .75;}}
+writeFlags (); mergeTolerance 1e-6;
+''')
+    put('constant/transportProperties', 'dictionary', 'transportProperties',
+        'transportModel Newtonian;\nnu [0 2 -1 0 0 0 0] 1.5e-5;')
+    put('constant/turbulenceProperties', 'dictionary', 'turbulenceProperties',
+        'simulationType RAS;\nRAS {RASModel realizableKE; turbulence on; printCoeffs on;}')
+    abl = (f'flowDir (1 0 0); zDir (0 0 1); Uref {UREF}; Zref {ZREF}; z0 uniform {Z0}; '
+           f'zGround uniform 0; d uniform {d:.6g};')
+    walls = lambda extra: f'upstream {{{extra[0]}}} ground {{{extra[1]}}} city {{{extra[2]}}}'
+    slip = 'sides {type slip;} top {type slip;}'
+    zg = 'zeroGradient'
+    fields = {
+        'U': ('volVectorField', '[0 1 -1 0 0 0 0]', f'({0.9*UREF} 0 0)',
+              f'inlet {{type atmBoundaryLayerInletVelocity; {abl} value uniform ({UREF} 0 0);}}\n'
+              f'outlet {{type inletOutlet; inletValue uniform ({UREF} 0 0); value uniform ({UREF} 0 0);}}\n'
+              + walls(['type noSlip;'] * 3) + '\n' + slip),
+        'p': ('volScalarField', '[0 2 -2 0 0 0 0]', '0',
+              f'inlet {{type {zg};}} outlet {{type fixedValue; value uniform 0;}}\n'
+              + walls([f'type {zg};'] * 3) + f'\nsides {{type {zg};}} top {{type {zg};}}'),
+        'k': ('volScalarField', '[0 2 -2 0 0 0 0]', f'{k}',
+              f'inlet {{type atmBoundaryLayerInletK; {abl} value uniform {k};}}\n'
+              f'outlet {{type inletOutlet; inletValue uniform {k}; value uniform {k};}}\n'
+              + walls([f'type kqRWallFunction; value uniform {k};'] * 3) + f'\nsides {{type {zg};}} top {{type {zg};}}'),
+        'epsilon': ('volScalarField', '[0 2 -3 0 0 0 0]', f'{eps}',
+              f'inlet {{type atmBoundaryLayerInletEpsilon; {abl} value uniform {eps};}}\n'
+              f'outlet {{type inletOutlet; inletValue uniform {eps}; value uniform {eps};}}\n'
+              + walls([f'type epsilonWallFunction; value uniform {eps};'] * 3) + f'\nsides {{type {zg};}} top {{type {zg};}}'),
+        'nut': ('volScalarField', '[0 2 -1 0 0 0 0]', '0',
+              'inlet {type calculated; value uniform 0;} outlet {type calculated; value uniform 0;}\n'
+              f'upstream {{type atmNutkWallFunction; z0 uniform {Z0}; value uniform 0;}}\n'
+              f'ground {{type atmNutkWallFunction; z0 uniform {Z0_GROUND}; value uniform 0;}}\n'
+              'city {type nutkWallFunction; value uniform 0;}\n'
+              'sides {type calculated; value uniform 0;} top {type calculated; value uniform 0;}'),
+    }
+    for f, (kind, dims, value, bnd) in fields.items():
+        put(f'0/{f}', kind, f, f'dimensions {dims};\ninternalField uniform {value};\nboundaryField {{\n{bnd}\n}}')
+    put('system/fvSchemes', 'dictionary', 'fvSchemes', '''
+ddtSchemes {default steadyState;}
+gradSchemes {default Gauss linear;}
+divSchemes {default none; div(phi,U) bounded Gauss upwind;
+ div(phi,k) bounded Gauss upwind; div(phi,epsilon) bounded Gauss upwind;
+ div((nuEff*dev2(T(grad(U))))) Gauss linear;}
+laplacianSchemes {default Gauss linear corrected;}
+interpolationSchemes {default linear;}
+snGradSchemes {default corrected;}
+wallDist {method meshWave;}
+''')
+    put('system/fvSolution', 'dictionary', 'fvSolution', '''
+solvers {
+ p {solver GAMG; tolerance 1e-7; relTol .05; smoother GaussSeidel;}
+ "(U|k|epsilon)" {solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol .1;}
+}
+SIMPLE {nNonOrthogonalCorrectors 1; consistent yes;
+ residualControl {p 1e-4; U 1e-4; "(k|epsilon)" 1e-4;}}
+relaxationFactors {equations {U .9; ".*" .9;}}
+''')
+    put('system/decomposeParDict', 'dictionary', 'decomposeParDict',
+        'numberOfSubdomains 8;\nmethod scotch;')
+    # Station points: per height, z = h + quay, frame coordinates.
+    st = stations()
+    pts, index = [], []
+    for sname, rows in st.items():
+        for h, x, y in rows:
+            pts.append(f'({x:.4f} {y:.4f} {h + QUAY:.4f})')
+            index.append(dict(station=sname, h=h, x=x, y=y, z=h + QUAY))
+    # The tunnel INFLOW station (x about 2417) lies upstream of this domain: sample a proxy line at x = 3400.
+    for h in (25., 50.):
+        pts.append(f'(3400 {st["INFLOW"][0][2]:.4f} {h + QUAY:.4f})')
+        index.append(dict(station='INFLOW_PROXY', h=h, x=3400., y=st['INFLOW'][0][2], z=h + QUAY))
+    (case / 'stations.json').write_text(json.dumps(index) + '\n')
+    put('system/sampleStations', 'dictionary', 'sampleStations', '''
+type sets; libs (sampling); interpolationScheme cellPoint; setFormat raw; fields (U k);
+sets {stations {type cloud; axis xyz; points (
+''' + '\n'.join(pts) + ');}}')
+    probes = [f'({r[0][1]:.2f} {r[0][2]:.2f} {r[0][0] + QUAY + 20:.2f})'
+              for s, r in st.items() if s in ('FG1_05', 'FG1_15', 'FG1_20', 'INFLOW')]
+    put('system/controlDict', 'dictionary', 'controlDict', f'''
+application simpleFoam; startFrom startTime; startTime 0; stopAt endTime;
+endTime 2000; deltaT 1; writeControl timeStep; writeInterval 500;
+purgeWrite 2; writeFormat binary; writePrecision 8; timeFormat general; timePrecision 8;
+runTimeModifiable true;
+functions
+{{
+ probes {{type probes; libs (sampling); fields (U); writeControl timeStep; writeInterval 10;
+ probeLocations ({' '.join(probes)});}}
+ inletFlux {{type surfaceFieldValue; libs (fieldFunctionObjects); regionType patch; name inlet;
+ operation sum; fields (phi); writeControl timeStep; writeInterval 50; writeFields false;}}
+ outletFlux {{type surfaceFieldValue; libs (fieldFunctionObjects); regionType patch; name outlet;
+ operation sum; fields (phi); writeControl timeStep; writeInterval 50; writeFields false;}}
+}}
+''')
+    (case / 'case.foam').touch()
+    (case / 'cost.prepare.json').write_text(json.dumps(dict(stage='prepare', elapsed_wall_seconds=time.perf_counter() - started), indent=2) + '\n')
+    print(json.dumps(params, indent=2))
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--name', required=True)
+    main(p.parse_args().name)

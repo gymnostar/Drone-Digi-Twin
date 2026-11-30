@@ -1,0 +1,88 @@
+"""Run one OpenFOAM stage of a HafenCity case in the pinned v2306 image; record costs.
+
+Usage: python scripts/run.py mesh|solve|sample --name <run>
+(stages: mesh = surfaceCheck+blockMesh+snappyHexMesh+checkMesh; solve = 8-rank simpleFoam
++ reconstruct; sample = station sampling on the latest time.)
+"""
+import argparse
+import json
+import platform
+import re
+import subprocess
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+IMAGE = 'sha256:7df8c49ff2f966deb0d8afba54a5deb19befc93ea4346e974f0f13869572c289'
+DOCKER = '/usr/local/bin/docker'
+CPUS, MEM = 8, '10g'
+STAGES = {
+    'mesh': ('surfaceCheck constant/triSurface/city.stl > log.surfaceCheck 2>&1; '
+             'grep -Fq "Surface is closed" log.surfaceCheck && blockMesh > log.blockMesh 2>&1 && '
+             'snappyHexMesh -overwrite > log.snappyHexMesh 2>&1 && checkMesh > log.checkMesh 2>&1 && '
+             'grep -Fq "Mesh OK." log.checkMesh', 3600),
+    'solve': (f'decomposePar -force > log.decomposePar 2>&1 && mpirun --allow-run-as-root -np {CPUS} simpleFoam -parallel '
+              '> log.simpleFoam 2>&1 && reconstructPar -latestTime > log.reconstructPar 2>&1', 4800),
+    'sample': ('postProcess -func sampleStations -latestTime > log.sampleStations 2>&1', 900),
+}
+
+
+def last(pattern, text, cast=float, flags=0):
+    m = re.findall(pattern, text, flags)
+    return cast(m[-1]) if m else None
+
+
+def summarise(case, stage):
+    out = {}
+    if stage == 'mesh' and (case / 'log.checkMesh').exists():
+        t = (case / 'log.checkMesh').read_text()
+        out.update(cells=last(r'cells:\s+(\d+)', t, int), max_non_orthogonality=last(r'Mesh non-orthogonality Max: ([\d.e+-]+)', t),
+                   max_skewness=last(r'Max skewness = ([\d.e+-]+)', t), max_aspect_ratio=last(r'Max aspect ratio = ([\d.e+-]+)', t),
+                   failed_checks=last(r'Failed (\d+) mesh checks', t, int) or 0, mesh_ok='Mesh OK.' in t)
+    if stage == 'solve' and (case / 'log.simpleFoam').exists():
+        t = (case / 'log.simpleFoam').read_text()
+        out.update(iterations=last(r'^Time = (\d+)', t, int, re.M), converged='SIMPLE solution converged' in t,
+                   final_residuals={f: last(rf'Solving for {f},.*Initial residual = ([\d.e+-]+)', t)
+                                    for f in ['Ux', 'Uy', 'Uz', 'p', 'k', 'epsilon']},
+                   solver_clock_seconds=last(r'ClockTime = (\d+) s', t))
+    return out
+
+
+def run(name, stage):
+    case = ROOT / 'runs' / name
+    command, seconds = STAGES[stage]
+    cost = case / f'cost.{stage}.json'
+    if cost.exists():
+        raise FileExistsError(f'Stage cost exists: {cost}; preserve retained runs.')
+    script = f'''source /usr/lib/openfoam/openfoam2306/etc/bashrc
+cd /case
+timeout --signal=TERM --kill-after=15s {seconds} /bin/bash -c '{command}'
+code=$?
+awk '$1=="usage_usec" {{print "CGROUP_CPU_USEC=" $2}}' /sys/fs/cgroup/cpu.stat
+printf 'CGROUP_MEMORY_PEAK_BYTES='; cat /sys/fs/cgroup/memory.peak
+exit "$code"
+'''
+    t0 = time.perf_counter()
+    proc = subprocess.run([DOCKER, 'run', '--rm', '--network', 'none', '--cpus', str(CPUS), '--memory', MEM,
+                           '--entrypoint', '/bin/bash', '-v', f'{case}:/case', IMAGE, '-lc', script],
+                          text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    res = dict(stage=stage, elapsed_wall_seconds=time.perf_counter() - t0, returncode=proc.returncode,
+               container_cpu_limit=CPUS, container_memory_limit=MEM, image=IMAGE, host=platform.platform(),
+               timeout_seconds=seconds)
+    for label, key in [('CPU_USEC', 'cpu_usage_usec'), ('MEMORY_PEAK_BYTES', 'peak_cgroup_memory_bytes')]:
+        m = re.search(rf'CGROUP_{label}=(\d+)', proc.stdout)
+        res[key] = int(m[1]) if m else None
+    res.update(summarise(case, stage))
+    (case / f'log.container.{stage}').write_text(proc.stdout)
+    cost.write_text(json.dumps(res, indent=2) + '\n')
+    print(json.dumps(res, indent=2))
+    if proc.returncode:
+        raise SystemExit(proc.returncode)
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('stage', choices=STAGES)
+    p.add_argument('--name', required=True)
+    a = p.parse_args()
+    run(a.name, a.stage)
