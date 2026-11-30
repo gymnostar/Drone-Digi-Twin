@@ -23,7 +23,7 @@ STAGES = {
              'grep -Fq "Mesh OK." log.checkMesh', 3600),
     'solve': ('decomposePar -force > log.decomposePar 2>&1 && mpirun --allow-run-as-root -np 8 simpleFoam -parallel '
               '> log.simpleFoam 2>&1 && reconstructPar -time "$(ls -d processor0/[0-9]* | sed "s#.*/##" | sort -g | tail -2 | paste -sd, -)" '
-              '> log.reconstructPar 2>&1', 4800),
+              '> log.reconstructPar 2>&1', 9000),
     # the last two written times, so evaluate.py can report the change between them
     'sample': ('postProcess -func sampleStations -time "$(ls -d [0-9]* | sort -g | tail -2 | paste -sd, -)" > log.sampleStations 2>&1', 900),
 }
