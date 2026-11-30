@@ -1,0 +1,168 @@
+{
+ "run": "tb-m1",
+ "base_run": "ms-m1",
+ "U_hub_m_s": 8.582147213006524,
+ "Ct": 0.7760936763669223,
+ "Cp": 0.48266209842733343,
+ "rotor_cells": {
+  "cells": 72,
+  "cell_size_m": 4.0,
+  "volume_m3": 4608.0,
+  "ideal_disk_volume_m3": 3864.7480125379934,
+  "volume_over_ideal": 1.1923157693724797,
+  "note": "volume = cells x cell_size^3 (all rotor cells are in the uniform level-2 zone)"
+ },
+ "thrust_check": {
+  "monitored_speed_m_s": 8.49543319599615,
+  "monitored_velocity_m_s": [
+   8.49484461,
+   0.0604639835,
+   -0.0796514048
+  ],
+  "U_hub_no_turbine_m_s": 8.582147213006524,
+  "applied_Ct": 0.7760936763669223,
+  "logged_Ct": 0.776093676,
+  "Ct_table_at_monitored_speed": 0.7811144179518229,
+  "disk_mean_velocity_m_s": [
+   6.66887542,
+   0.0509970757,
+   -0.155637778
+  ],
+  "logged_iteration": 7000.0,
+  "thrust_logged_kinematic_m4_s2": 16025.4693,
+  "thrust_expected_kinematic": 16138.870117706088,
+  "thrust_expected_with_applied_Ct": 16035.134871663973,
+  "thrust_relative_error": 0.0070265648635262756,
+  "thrust_N_at_rho_1p02": 16345.978686,
+  "expected_thrust_N_at_rho_1p02": 16461.64752006021,
+  "monitored_speed_relative_to_U_hub": 0.010104000182956109,
+  "thrust_pass": true,
+  "blockage_pass": true,
+  "pass": true
+ },
+ "wake_vs_swift": {
+  "note": "deficit = (U_noturbine - U_turbine) / U_hub, Ux component; SWiFT deficit = (lookup inflow - lookup field) / same hub speed",
+  "hub_height_centreline": [
+   {
+    "x_over_D": 2,
+    "x": 3654.0,
+    "hafencity_deficit": 0.1877015576659715,
+    "swift_deficit": 0.34804583940084105
+   },
+   {
+    "x_over_D": 3,
+    "x": 3681.0,
+    "hafencity_deficit": 0.1391263713340234,
+    "swift_deficit": 0.27530525585859617
+   },
+   {
+    "x_over_D": 4,
+    "x": 3708.0,
+    "hafencity_deficit": 0.10869226276919265,
+    "swift_deficit": 0.2173730747368003
+   },
+   {
+    "x_over_D": 5,
+    "x": 3735.0,
+    "hafencity_deficit": 0.08849724680193775,
+    "swift_deficit": 0.17724760292425396
+   },
+   {
+    "x_over_D": 7,
+    "x": 3789.0,
+    "hafencity_deficit": 0.06379853274600114,
+    "swift_deficit": 0.12128881008473312
+   }
+  ],
+  "half_width_at_3D": {
+   "definition": "half width at half maximum of the hub-height cross-stream deficit [m]",
+   "hafencity_m": 19.03704872048513,
+   "hafencity_peak_y": 1361.0,
+   "hafencity_peak_deficit": 0.1402769109082031,
+   "swift_m": 14.78967311886504,
+   "swift_peak_y": 1359.0,
+   "swift_peak_deficit": 0.2753052558585962
+  }
+ },
+ "station_effect": {
+  "n": 173,
+  "U_ref_proxy_m_s": 9.64409725981718,
+  "no_turbine_time": "4000",
+  "turbine_time": "7000",
+  "max_abs_dM_over_Uref": 0.056291175150188416,
+  "at": {
+   "station": "FG1_03",
+   "h": 25.0
+  },
+  "max_abs_dM_over_Uref_inlet": 0.054287756801782105,
+  "n_above_0p01": 8,
+  "above_0p01": [
+   {
+    "station": "FG1_03",
+    "h": 25.0,
+    "dM_over_Uref": -0.056291175150188416
+   },
+   {
+    "station": "FG1_03",
+    "h": 20.0,
+    "dM_over_Uref": -0.05560215421256247
+   },
+   {
+    "station": "FG1_03",
+    "h": 10.0,
+    "dM_over_Uref": -0.04933747572079842
+   },
+   {
+    "station": "FG1_03",
+    "h": 40.0,
+    "dM_over_Uref": -0.04497929721292746
+   },
+   {
+    "station": "FG1_03",
+    "h": 3.0,
+    "dM_over_Uref": -0.03861314418858841
+   },
+   {
+    "station": "FG1_03",
+    "h": 50.0,
+    "dM_over_Uref": -0.029949602396137726
+   },
+   {
+    "station": "FG1_12",
+    "h": 25.0,
+    "dM_over_Uref": -0.010960282191049555
+   },
+   {
+    "station": "FG1_12",
+    "h": 20.0,
+    "dM_over_Uref": -0.010815356613621326
+   }
+  ]
+ },
+ "iterative_change": {
+  "times": [
+   6750.0,
+   7000.0
+  ],
+  "max_over_U_ref_proxy": 0.0005223276540246197,
+  "mean_over_U_ref_proxy": 8.578696745384102e-06,
+  "accept_max_below_0p005": true
+ },
+ "solve": {
+  "iterations_run": 3000,
+  "last_iteration": 7000,
+  "final_residuals": {
+   "Ux": 3.1027494e-06,
+   "Uy": 7.0909916e-05,
+   "Uz": 8.5573211e-05,
+   "p": 1.6429522e-05,
+   "k": 5.2497233e-05,
+   "epsilon": 4.4180816e-05
+  },
+  "converged_flag": false,
+  "wall_seconds": 2057.7649320000783,
+  "peak_memory_bytes": 2323734528,
+  "cpu_limit": 8,
+  "memory_limit": "4g"
+ }
+}
