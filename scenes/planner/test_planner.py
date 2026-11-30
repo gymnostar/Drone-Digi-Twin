@@ -1,5 +1,6 @@
 """Unit tests for the turbine planner.  Run: .venv/bin/python -m unittest discover -s scenes/planner"""
 import hashlib
+import inspect
 import subprocess
 import unittest
 from pathlib import Path
@@ -8,8 +9,8 @@ import numpy as np
 
 from energy import energy_per_metre
 from planner import V_GROUND, Lattice, World, shortcut
-from score import propulsion_energy, score_path
-from wind import HUB_HEIGHT, AnalyticTurbineWind
+from score import score_path, segment_energies
+from wind import HUB_HEIGHT, LOOKUP_PATH, AnalyticTurbineWind, load_wind
 
 HERE = Path(__file__).resolve().parent
 HENRY = "ee810008240097652c107579d5f7162ed1e1c189"
@@ -47,6 +48,20 @@ class TestWind(unittest.TestCase):
         U, status = AnalyticTurbineWind().velocity(np.array([[0.0, 50.0, -1.0]]), 8.0, 0.0)
         self.assertEqual(status[0], 2)
         self.assertTrue(np.isnan(U).all())
+
+
+class TestCfdLookup(unittest.TestCase):
+    def test_load_cfd_returns_swiftwind_with_downstream_deficit(self):
+        wind, label = load_wind("cfd")
+        self.assertEqual(type(wind).__name__, "SwiftWind")
+        self.assertEqual(Path(inspect.getfile(type(wind))).resolve(), LOOKUP_PATH)
+        self.assertIn("CFD", label)
+        # wind from north: (0, -100) is 100 m downstream (south), (0, +100) is 100 m upstream
+        U, status = wind.velocity(np.array([[0.0, -100.0, HUB_HEIGHT], [0.0, 100.0, HUB_HEIGHT]]), 8.7, 0.0)
+        self.assertTrue(np.all(status == 0))
+        self.assertLess(U[0, 1], 0.0)                                   # blowing south
+        self.assertGreater(abs(U[0, 1]), 5 * abs(U[0, 0]))
+        self.assertLess(np.linalg.norm(U[0]), 0.95 * np.linalg.norm(U[1]))   # wake deficit
 
 
 class TestEnergy(unittest.TestCase):
@@ -89,10 +104,10 @@ class TestPlanner(unittest.TestCase):
         lat = Lattice(world)
         s, g = lat.node((-250.0, 100, 30)), lat.node((250.0, 60, 30))
         short, L = lat.shortest(s, g)
-        cost = lat.energy_costs(w, 0.0)
+        cost = lat.energy_costs(lat.edge_wind(w, 0.0))
         aware, E = lat.cheapest(cost, s, g)
-        short = shortcut(short, world, lambda a, b: float(np.linalg.norm(b - a)))
-        aware = shortcut(aware, world, lambda a, b: propulsion_energy(np.array([a, b]), w, 0.0, 270.0))
+        short = shortcut(short, world)
+        aware = shortcut(aware, world, lambda a, b: segment_energies(a, b, w, 0.0, 270.0))
         e_s = score_path(short, w, 0.0, 270.0)["battery_Wh"]
         e_a = score_path(aware, w, 0.0, 270.0)["battery_Wh"]
         self.assertAlmostEqual(e_a / e_s, 1.0, delta=1e-3)
@@ -101,7 +116,7 @@ class TestPlanner(unittest.TestCase):
         w = AnalyticTurbineWind()
         lat = Lattice(World(0.0))
         s, g = lat.node((0.0, -250, 30)), lat.node((0.0, 250, 30))
-        cost = lat.energy_costs(w, 8.7)
+        cost = lat.energy_costs(lat.edge_wind(w, 8.7))
         _, E = lat.cheapest(cost, s, g)
         short, _ = lat.shortest(s, g)
         idx = [lat.node(p) for p in short]

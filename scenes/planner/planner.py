@@ -14,7 +14,7 @@ from itertools import product
 
 import numpy as np
 
-from energy import SPEEDS, best_energy_per_metre, energy_per_metre
+from energy import ZENG2019, best_energy_per_metre, energy_per_metre
 from wind import HUB_HEIGHT, ROTOR_DIAMETER, to_turbine_frame
 
 V_GROUND = 10.0     # m/s, fixed ground speed for the fixed-speed comparison
@@ -35,7 +35,7 @@ class World:
     z_max: float = 80.0             # m, ~top of the CFD box; 24 m above the inflated rotor top
     margin: float = 10.0            # m, safety margin around every obstacle
     tower_radius: float = 1.5       # m, conservative (SWiFT tower base is about 2-3 m across)
-    rotor_half_thickness: float = 3.0
+    rotor_half_thickness: float = 3.375   # = the CFD actuator-disc half thickness (D/8)
 
     def in_box(self, p):
         p = np.atleast_2d(p)
@@ -119,17 +119,17 @@ class Lattice:
         U, _ = wind.velocity(pts.reshape(-1, 3), hub_speed, self.world.from_deg)
         return U.reshape(n_samples, len(a), 3)
 
-    def energy_costs(self, wind, hub_speed, speed_mode="fixed", v_ground=V_GROUND, n_samples=1):
-        """Directed edge energy (J). 'fixed': mean J/m over the edge samples at v_ground. 'best': one
-        speed per edge, the best_energy_per_metre speed for the edge's mean wind. NaN wind -> inf."""
-        U = self.edge_wind(wind, hub_speed, n_samples)
+    def energy_costs(self, U, speed_mode="fixed", v_ground=V_GROUND, drone=ZENG2019):
+        """Directed edge energy (J) from edge winds U = edge_wind(...). 'fixed': mean J/m over the edge
+        samples at v_ground. 'best': one speed per edge, the best_energy_per_metre speed for the edge's
+        mean wind. NaN wind -> inf (edge unusable)."""
         if speed_mode == "fixed":
-            epm = energy_per_metre(self.unit[None], v_ground, U).mean(axis=0)
+            epm = energy_per_metre(self.unit[None], v_ground, U, drone).mean(axis=0)
         else:
             Um = U.mean(axis=0)
             epm = np.empty(len(self.unit))
             for k in range(0, len(epm), 100_000):          # chunked: (chunk, n_speeds, 3) temporaries
-                epm[k:k + 100_000] = best_energy_per_metre(self.unit[k:k + 100_000], Um[k:k + 100_000])[0]
+                epm[k:k + 100_000] = best_energy_per_metre(self.unit[k:k + 100_000], Um[k:k + 100_000], drone)[0]
         return np.where(np.isfinite(epm), epm * self.length, np.inf)
 
     def astar(self, cost, start, goal, rate):
@@ -182,20 +182,27 @@ def drop_collinear(path):
     return path[keep]
 
 
-def shortcut(path, world, cost_fn):
+def segment_lengths(a, b):
+    return np.linalg.norm(np.atleast_2d(b) - np.atleast_2d(a), axis=1)
+
+
+def shortcut(path, world, cost_fn=segment_lengths):
     """Greedy line-of-sight shortcutting: from each kept vertex jump to the farthest later vertex whose
-    straight segment is collision-free and costs no more (cost_fn(a, b)) than the path it replaces.
-    With cost_fn = length this is plain string pulling; with an energy cost it keeps wind-aware detours."""
+    straight segment is collision-free and costs no more than the path it replaces. cost_fn(a, b) returns
+    the cost of each segment a[k] -> b[k] (vectorised, so one call prices every candidate from a vertex).
+    With length this is plain string pulling; with an energy cost it keeps wind-aware detours."""
     path = drop_collinear(np.asarray(path, dtype=float))
-    seg = np.array([cost_fn(path[k], path[k + 1]) for k in range(len(path) - 1)])
-    cum = np.concatenate([[0.0], np.cumsum(seg)])
+    cum = np.concatenate([[0.0], np.cumsum(cost_fn(path[:-1], path[1:]))])
     out, i = [path[0]], 0
     while i < len(path) - 1:
-        j = len(path) - 1
-        while j > i + 1:
-            if world.segments_clear(path[i], path[j])[0] and cost_fn(path[i], path[j]) <= cum[j] - cum[i] + 1e-9:
-                break
-            j -= 1
+        js = np.arange(i + 1, len(path))
+        a = np.repeat(path[i][None], len(js), axis=0)
+        ok = cost_fn(a, path[js]) <= cum[js] - cum[i] + 1e-9
+        ok[0] = True                                       # the existing edge is always allowed
+        cand = js[ok][::-1]
+        clear = world.segments_clear(a[:len(cand)], path[cand])
+        clear[-1] = True                                   # i -> i+1 is a lattice edge (already checked)
+        j = int(cand[np.argmax(clear)])                    # farthest acceptable vertex (cand[-1] = i+1 is clear)
         out.append(path[j])
         i = j
     return np.array(out)
