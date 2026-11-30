@@ -21,6 +21,8 @@ Henry's work on the DLR scene (`dlr_site_*_mm(1).stl` in the repo root). The sit
 | `meshStudy/` | Mesh-independence study (4/2/1 m meshes, report, slides). |
 | `atlas/` | **Wind atlas**: 12 wind directions on the mesh-study mesh, resampled to a 5 m grid; lookup for any direction and speed (`wind_atlas.py`) and its validation. See [atlas/README.md](atlas/README.md). |
 | `planner/` | **Drone energy and battery model, wind-aware path planner, RL environment**. See [PLANNER.md](planner/PLANNER.md), [ENERGY_MODEL.md](planner/ENERGY_MODEL.md), [RL_ENV.md](planner/RL_ENV.md). |
+| `wind_regression/` | **Wind along a path**: constrained piecewise Bezier regression of atlas samples, degree/segment error study, figures and browser report. |
+| `trajectory/` | **Wind-aware Bezier planner** (Huang et al. Sec. V): min snap vs snap + thrust with the CFD wind, box corridor, BCD (paper) and SQP with the wind gradient, controls that isolate the CFD map's contribution, sweeps over direction/speed/drag, drag calibration. See [trajectory/README.md](trajectory/README.md). |
 | `slides/2026-11-26/` | Thursday deck (`sh build.sh`, numbers generated from the results). |
 
 ## How to run
