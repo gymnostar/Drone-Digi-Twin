@@ -47,14 +47,24 @@ import flight  # noqa: E402
 from airspace import Airspace  # noqa: E402
 
 HAFENCITY = ROOT / 'scenes' / 'hafencity'
-HEIGHTS = HAFENCITY / 'runs' / 'ms-m2' / 'height2m.npy'
 LOOKUPS = HAFENCITY / 'lookup'
+HEIGHTS = LOOKUPS / 'height2m.npy'           # city-frame building heights, 2 m cells (see load_heights)
 PLANNERS = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']
 PLAN_WIND = {'P3': 'station', 'P4': 'ms-m1', 'P5': 'ms-m2'}         # P6 uses the truth lookup
 DRONES = {'ZENG2019': energy.ZENG2019, 'AIRSIM_GENERIC_QUAD': energy.AIRSIM_GENERIC_QUAD}
 PACKS = {'ZENG2019': battery.PACK_6S_5000, 'AIRSIM_GENERIC_QUAD': battery.Pack(n_series=3, capacity_Ah=3.0)}
 HEADLINE = dict(drone='ZENG2019', drag=1.0)
 G = {}                                                                 # shared with forked workers
+
+
+def load_heights():
+    """Building heights in the city frame (geometry.load_heights), cached next to the wind maps; rebuilding needs the
+    extracted PALM static driver (scenes/hafencity/data/extracted)."""
+    if not HEIGHTS.exists():
+        sys.path.insert(0, str(HAFENCITY / 'scripts'))
+        import geometry
+        np.save(HEIGHTS, geometry.load_heights())
+    return np.load(HEIGHTS)
 
 
 def load_lookup_module():
@@ -123,7 +133,7 @@ def setup(protocol, n_pairs):
         return ok
 
     t = time.time()
-    air = Airspace(np.load(HEIGHTS), valid)
+    air = Airspace(load_heights(), valid)
     graph_s = time.time() - t
     t = time.time()
     unit = {}                                                          # wind at u_ref = 1 (all models are linear)

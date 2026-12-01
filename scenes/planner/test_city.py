@@ -13,7 +13,7 @@ from airspace import AGL_MAX, CLEARANCE_H, CLEARANCE_V, GROUND_LEVEL, Airspace
 
 HERE = Path(__file__).resolve().parent
 HAFENCITY = HERE.parent / 'hafencity'
-HEIGHTS = HAFENCITY / 'runs' / 'ms-m2' / 'height2m.npy'
+HEIGHTS = HAFENCITY / 'lookup' / 'height2m.npy'                   # cached by city.load_heights
 HENRY = 'ee810008240097652c107579d5f7162ed1e1c189'
 SMALL = dict(x=(4200.0, 4500.0), y=(1000.0, 1250.0), z=(15.0, 125.0))   # a built-up block, for fast tests
 
