@@ -13,6 +13,7 @@ closed oriented surface; lattice corners carry every neighbouring height as a
 vertex, so vertical edges are conforming (no T-junctions).  Equal-height runs
 are not merged, because merging would reintroduce T-junctions.
 """
+import math
 import sys
 from collections import Counter
 from pathlib import Path
@@ -44,6 +45,51 @@ def load_heights(static=STATIC):
     h2[:m] = 0.
     h2[-m:] = 0.
     return fill_pinches(h2)
+
+
+# Wind-tunnel turntable: circular quay platform, found by a least-squares circle fit to the rim of the platform
+# (outer boundary of the large connected solid area, left and upper arcs) in the full 6000 x 2880 m static driver.
+TURNTABLE_CENTRE, TURNTABLE_RADIUS = (4350., 1400.), 880.
+YT = 2300        # crop top for the turntable source (disc reaches y = 2280)
+
+
+def load_heights_turntable(from_deg, wind_ref_deg=110., centre=TURNTABLE_CENTRE, radius=TURNTABLE_RADIUS, static=STATIC):
+    """Heights (2 m cells, run frame, same grid as load_heights) of the solids inside the turntable disc, rotated about
+    its centre by -alpha, alpha = wind_ref_deg - from_deg (counter-clockwise positive), so a wind from `from_deg`
+    blows along +x.  Each 2 m cell takes the maximum over 4 x 4 sub-samples read from the 1 m mask.
+    Returns (h2, info); solids outside the domain margins are dropped as in load_heights and counted in info."""
+    alpha = math.radians(wind_ref_deg - from_deg)
+    ca, sa = math.cos(alpha), math.sin(alpha)
+    with h5py.File(static, 'r') as f:
+        z = f['z'][:]
+        b = f['buildings_3d'][:, Y0:YT, X0:X1]
+    solid = b == 1
+    top = solid.shape[0] - 1 - np.argmax(solid[::-1], axis=0)
+    h1 = np.where(solid.any(axis=0), z[top] + 0.5, 0.).astype(np.float32)
+    del b, solid
+    ny, nx = (Y1 - Y0) // DX, (X1 - X0) // DX
+    xc = X0 + DX * (np.arange(nx) + 0.5)
+    yc = Y0 + DX * (np.arange(ny) + 0.5)
+    off = (np.arange(4) - 1.5) * DX / 4
+    h2 = np.zeros((ny, nx), np.float32)
+    for oy in off:
+        for ox in off:
+            xr, yr = xc[None, :] + ox, yc[:, None] + oy                  # run-frame sample points
+            dx, dy = xr - centre[0], yr - centre[1]
+            xs, ys = centre[0] + ca * dx - sa * dy, centre[1] + sa * dx + ca * dy      # source = centre + R(alpha)(p - centre)
+            ix, iy = np.floor(xs - X0).astype(int), np.floor(ys - Y0).astype(int)
+            ok = (dx ** 2 + dy ** 2 <= radius ** 2) & (ix >= 0) & (ix < h1.shape[1]) & (iy >= 0) & (iy < h1.shape[0])
+            v = np.where(ok, h1[np.clip(iy, 0, h1.shape[0] - 1), np.clip(ix, 0, h1.shape[1] - 1)], 0.)
+            h2 = np.maximum(h2, v)
+    solid_before = h2 > 0
+    m = MARGIN // DX
+    h2[:, : (XSOLID - X0) // DX] = 0.
+    h2[:, -m:] = 0.
+    h2[:m] = 0.
+    h2[-m:] = 0.
+    clipped = int(solid_before.sum() - (h2 > 0).sum())
+    info = dict(solid_cells_before_clip=int(solid_before.sum()), solid_cells_clipped_at_domain_margins=clipped)
+    return fill_pinches(h2), info
 
 
 def fill_pinches(h):
@@ -157,10 +203,11 @@ def write_stl(path, vx, tr):
         f.write(rec.tobytes())
 
 
-def main(out):
+def main(out, h2=None):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    h2 = load_heights()
+    if h2 is None:
+        h2 = load_heights()
     np.save(out / 'height2m.npy', h2)
     vx, tr = build(h2)
     write_stl(out / 'city.stl', vx, tr)
