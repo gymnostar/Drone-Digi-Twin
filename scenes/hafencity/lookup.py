@@ -129,6 +129,11 @@ class CityWind:
             sub[ok] = acc[ok] * (u_ref / f['meta'].get('U_ref', U_REF_CFD))
             out[inside] = sub
             status[inside] = np.where(ok, 0, 2).astype(np.int8)
+        t = f['meta'].get('turntable')
+        if t:                       # atlas run: the city was simulated only inside the turntable disc, so no value outside
+            c = t['centre_xy']
+            off = np.hypot(p[:, 0] - c[0], p[:, 1] - c[1]) > t['radius_m']
+            out[off], status[off] = np.nan, 2
         return out, status
 
 

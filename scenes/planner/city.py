@@ -14,6 +14,10 @@ flight.saturated_speed). Savings are reported vs P1 (pre-registered baseline) an
 
 Writes comparison.csv (one row per case x planner), summary.json, ladder.png, pareto.png (secondary) and paths.png.
 Truth is chosen automatically: ms-m3 once scenes/hafencity/lookup/ms-m3/D*.npz exists, else ms-m2.
+
+--atlas PREFIX (protocol amendment_2_atlas): every direction of one CFD atlas (scenes/hafencity/lookup/PREFIX), used as
+both P5's map and the truth (P4 is not run, P6 = P5 under a perfect forecast). Adds climate-weighted savings, the
+per-direction table and directions.png; results default to scenes/planner/results/atlas.
 """
 import os
 
@@ -21,6 +25,7 @@ for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB
     os.environ.setdefault(_v, '1')
 
 import argparse
+import copy
 import csv
 import dataclasses
 import importlib.util
@@ -60,7 +65,9 @@ def load_lookup_module():
 
 
 def truth_name():
-    """The finest exported CFD lookup: ms-m3 once it exists, else ms-m2."""
+    """The finest exported CFD lookup: ms-m3 once it exists, else ms-m2 (atlas mode: the atlas)."""
+    if 'atlas' in G:
+        return G['atlas']
     return 'ms-m3' if any((LOOKUPS / 'ms-m3').glob('D*.npz')) else 'ms-m2'
 
 
@@ -77,6 +84,20 @@ def still_air_speed(drone, lam=0.0):
     return float(v[np.argmin((energy.power_level(v, drone) + lam) / v)])
 
 
+def configure(protocol, atlas):
+    """Atlas mode (protocol amendment_2_atlas): P5 plans on the atlas, which is also the truth; P4 has no second mesh."""
+    global PLANNERS
+    if not atlas:
+        return protocol
+    G['atlas'] = atlas
+    PLAN_WIND.pop('P4')
+    PLAN_WIND['P5'] = atlas
+    PLANNERS = list(protocol['amendment_2_atlas']['planners'])
+    p = copy.deepcopy(protocol)
+    p['conditions'].update(protocol['amendment_2_atlas']['conditions'])
+    return p
+
+
 def neighbour(directions, from_deg, k):
     d = sorted(directions)
     return d[(d.index(from_deg) + k) % len(d)]
@@ -89,7 +110,7 @@ def setup(protocol, n_pairs):
     lk = load_lookup_module()
     truth = truth_name()
     winds = {'station': lk.StationWind()}
-    for name in sorted({'ms-m1', 'ms-m2', truth}):
+    for name in sorted({w for w in PLAN_WIND.values() if w != 'station'} | {truth}):
         winds[name] = lk.CityWind.load(LOOKUPS / name)
     cfd = [w for k, w in winds.items() if k != 'station']
     directions = sorted(set.intersection(*[set(w.directions) for w in cfd]))
@@ -147,7 +168,7 @@ def make_jobs(protocol):
             jobs.append(dict(base, planner='P1', wind=None, lams=lams, u=0.0, f=1.0, de=0, from_deg=0.0))
             for fd in G['directions']:
                 for u in c['u_ref_m_s']:
-                    for planner in ('P3', 'P4', 'P5'):
+                    for planner in PLAN_WIND:
                         for f in c['forecast_speed_factors']:
                             ls = lams if (planner in c['lambda_planners'] and f == 1.0) else (0.0,)
                             jobs.append(dict(base, planner=planner, wind=PLAN_WIND[planner], lams=ls, u=float(u),
@@ -156,7 +177,7 @@ def make_jobs(protocol):
                             for de in c['direction_error_sectors']:
                                 jobs.append(dict(base, planner=planner, wind=PLAN_WIND[planner], lams=(0.0,),
                                                  u=float(u), f=1.0, de=int(de), from_deg=fd))
-                    if G['truth'] != 'ms-m2':
+                    if G['truth'] != PLAN_WIND['P5']:
                         jobs.append(dict(base, planner='P6', wind=G['truth'], lams=(0.0,), u=float(u), f=1.0, de=0,
                                          from_deg=fd))
     return jobs
@@ -266,10 +287,10 @@ def evaluate(protocol, routed):
                                                  neighbour(G['directions'], fd, de) if de else fd, d, 0.0)
                                 speeds = None if r1['points'] is None else flight.plan_speeds(m, r1['points'])
                                 r = dict(r1, plan_s=r1['plan_s'] + time.time() - t)
-                            elif planner == 'P6' and G['truth'] == 'ms-m2':
+                            elif planner == 'P6' and G['truth'] == PLAN_WIND['P5']:
                                 r = get(('P5', fd, u, 1.0, 0, drone, drag, 0.0, k))
                                 speeds = r['speeds']
-                                note = 'identical to P5 (truth is ms-m2)'
+                                note = f'identical to P5 (truth is {G["truth"]})'
                             elif planner == 'P7':
                                 r = get(('P5', fd, u, 1.0, 0, drone, drag, 0.0, k))
                                 speeds = None if r['points'] is None else np.full(len(r['points']) - 1, v_mr)
@@ -383,15 +404,46 @@ def model_report(rows, protocol, model):
                          max_saturated_fraction=float(np.max([r['a1_saturated_fraction'] for r in rs])),
                          flights_with_saturation=sum(r['a1_saturated_fraction'] > 0 for r in rs))
     out['feasibility_all_rows'] = fz
-    out['secondary_lambda_sweep'] = pareto(rows, protocol, model)
+    if len(c['lambdas_W']) > 1:
+        out['secondary_lambda_sweep'] = pareto(rows, protocol, model)
+    if 'atlas' in G:
+        out['by_direction'] = direction_report(rows, model)
+    return out
+
+
+def direction_report(rows, model):
+    """Atlas mode: savings per wind direction and weighted by how often Hamburg's wind blows from each sector."""
+    clim = json.loads((HAFENCITY / 'results' / 'wind-climate.json').read_text())
+    freq = {float(s['centre_deg']): s['frequency'] for s in clim['sectors']}
+    dirs = G['directions']
+    wsum = sum(freq[d] for d in dirs)
+    out = dict(climate_source='scenes/hafencity/results/wind-climate.json (sector frequency, DWD 01975, 2006-2025)',
+               sector_frequency={f'{d:g}': freq[d] for d in dirs}, planners={})
+    for p in PLANNERS:
+        if p == 'P1':
+            continue
+        ent = {}
+        for err in (0, -1, 1):
+            if err and p not in ('P2', 'P3', 'P5'):
+                continue
+            for base in ('P1', 'P2'):
+                per = {}
+                for d in dirs:
+                    sel = lambda r, d=d, err=err: (r['lam'] == 0 and r['forecast'] == 1.0 and r['dir_err'] == err  # noqa: E731
+                                                   and r['from_deg'] == d)
+                    per[f'{d:g}'] = stats(*savings(rows, p, sel, model, base))
+                means = [per[f'{d:g}'].get('mean') for d in dirs]
+                cw = (sum(freq[d] * m for d, m in zip(dirs, means)) / wsum) if all(m is not None for m in means) else None
+                ent[f'dir_err_{err}_vs_{base}'] = dict(climate_weighted_mean=cw, by_direction=per)
+        out['planners'][p] = ent
     return out
 
 
 def summarise(protocol, rows, timing):
     us = [float(u) for u in protocol['conditions']['u_ref_m_s']]
     out = dict(protocol='scenes/planner/protocol.json', truth=G['truth'],
-               truth_note=('truth = ms-m2, so P6 (oracle) = P5 under a perfect forecast' if G['truth'] == 'ms-m2'
-                           else f'truth = {G["truth"]}'),
+               truth_note=(f'truth = {G["truth"]}, so P6 (oracle) = P5 under a perfect forecast'
+                           if G['truth'] == PLAN_WIND['P5'] else f'truth = {G["truth"]}, P5 plans on {PLAN_WIND["P5"]}'),
                directions=G['directions'],
                direction_error=('run' if len(G['directions']) > 1 else 'not run: only one direction available'),
                u_ref_m_s=us, n_pairs=len(G['pairs']), n_rows=len(rows),
@@ -518,11 +570,11 @@ def plot_paths(routed, protocol, path):
     from airspace import HEIGHT_CELL, HEIGHT_ORIGIN, REGION
     us = sorted(float(u) for u in protocol['conditions']['u_ref_m_s'])
     u = us[len(us) // 2]
-    fd = G['directions'][0]
+    fd = float(protocol['conditions'].get('paths_from_deg', G['directions'][0]))
     dr, dg = HEADLINE['drone'], HEADLINE['drag']
-    show = {'P0': ('P0', 0), 'P1': ('P1', dr, dg, 0.0, 0), 'P3': ('P3', fd, u, 1.0, 0, dr, dg, 0.0, 0),
-            'P4': ('P4', fd, u, 1.0, 0, dr, dg, 0.0, 0), 'P5': ('P5', fd, u, 1.0, 0, dr, dg, 0.0, 0)}
-    if G['truth'] != 'ms-m2':
+    show = {'P0': ('P0', 0), 'P1': ('P1', dr, dg, 0.0, 0)}
+    show.update({p: (p, fd, u, 1.0, 0, dr, dg, 0.0, 0) for p in PLAN_WIND})
+    if G['truth'] != PLAN_WIND['P5']:
         show['P6'] = ('P6', fd, u, 1.0, 0, dr, dg, 0.0, 0)
     h = G['air'].clear.h
     ny, nx = h.shape
@@ -535,7 +587,7 @@ def plot_paths(routed, protocol, path):
         if pts is None:
             continue
         a.plot(pts[:, 0], pts[:, 1], '-', color=COLORS[p], lw=1.6, label=p + (' (= P6)' if p == 'P5' and
-                                                                                 G['truth'] == 'ms-m2' else ''))
+                                                                                 G['truth'] == PLAN_WIND['P5'] else ''))
         s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts[:, :2], axis=0).T))])
         b.plot(s, pts[:, 2], '-o', ms=2, color=COLORS[p], lw=1.4, label=p)
         if p == 'P0':
@@ -566,6 +618,42 @@ def plot_paths(routed, protocol, path):
     plt.close(fig)
 
 
+def plot_directions(summary, path):
+    """Atlas mode: mean saving by wind direction (amendment 1) over grey bars of how often each direction occurs."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    rep = summary['amendment_1']['by_direction']
+    dirs = [float(d) for d in rep['sector_frequency']]
+    freq = [100 * rep['sector_frequency'][f'{d:g}'] for d in dirs]
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.6), sharey=True)
+    for ax, (title, key) in zip(axes, (('saving vs P1 (still-air planning)', 'dir_err_0_vs_P1'),
+                                       ('saving vs P2 (forecast speed adaptation only)', 'dir_err_0_vs_P2'))):
+        fr = ax.twinx()
+        fr.bar(dirs, freq, width=22, color='0.88', zorder=0)
+        fr.set_ylabel('wind from this sector, % of hours', color='0.45')
+        fr.tick_params(axis='y', colors='0.45')
+        ax.set_zorder(fr.get_zorder() + 1)
+        ax.patch.set_visible(False)
+        for p in ('P2', 'P3', 'P5'):
+            if key.endswith('P2') and p == 'P2':
+                continue
+            ent = rep['planners'][p][key]
+            m = [ent['by_direction'][f'{d:g}'].get('mean', np.nan) for d in dirs]
+            ax.plot(dirs, m, '-o', ms=4, color=COLORS[p], label=f"{p}: climate-weighted {ent['climate_weighted_mean']:.2f} %")
+        ax.axhline(0, color='k', lw=0.8)
+        ax.set_xticks(dirs)
+        ax.set_xlabel('wind blows from (compass bearing, deg)')
+        ax.set_title(title, fontsize=10)
+        ax.legend(frameon=False, fontsize=8, loc='upper left')
+    axes[0].set_ylabel('mean propulsion-energy saving, %')
+    fig.suptitle('Amendment-1 execution, ZENG2019, perfect forecast; mean over 40 pairs and u_ref 3.5 / 5.5 / 7.5 m/s',
+                 fontsize=9)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 def result_key(job, lam, pair):
     if job['planner'] == 'P0':
@@ -579,9 +667,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--workers', type=int, default=8)
     ap.add_argument('--pairs', type=int, default=None, help='use only the first N pairs (smoke tests)')
-    ap.add_argument('--out', default=str(HERE / 'results' / 'city'))
+    ap.add_argument('--out', default=None, help='default scenes/planner/results/city (atlas: results/atlas)')
+    ap.add_argument('--atlas', default=None, help='atlas lookup prefix, e.g. at-m1 (protocol amendment_2_atlas)')
     a = ap.parse_args()
-    protocol = json.loads((HERE / 'protocol.json').read_text())
+    protocol = configure(json.loads((HERE / 'protocol.json').read_text()), a.atlas)
+    a.out = a.out or str(HERE / 'results' / ('atlas' if a.atlas else 'city'))
     t0 = time.time()
     setup(protocol, a.pairs or protocol['pairs']['n'])
     air = G['air']
@@ -631,7 +721,10 @@ def main():
         for r in rows:
             w.writerow({k: (f'{r[k]:.6g}' if isinstance(r.get(k), float) else r.get(k, '')) for k in fields})
     plot_ladder(summary, out / 'ladder.png')
-    plot_pareto(summary, out / 'pareto.png')
+    if 'secondary_lambda_sweep' in summary['amendment_1']:
+        plot_pareto(summary, out / 'pareto.png')
+    if 'atlas' in G:
+        plot_directions(summary, out / 'directions.png')
     plot_paths(routed, protocol, out / 'paths.png')
     summary['compute']['total_runtime_s'] = time.time() - t0
     (out / 'summary.json').write_text(json.dumps(summary, indent=1))

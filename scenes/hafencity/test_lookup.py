@@ -86,6 +86,14 @@ class CityTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.w.velocity([[5, 5, 5]], 10, 111)
 
+    def test_atlas_disc(self):
+        """Atlas lookups simulate the city only inside the turntable disc: outside it there is no value."""
+        f = self.w.fields[110.0]
+        f['meta'] = dict(f['meta'], turntable=dict(centre_xy=[10., 10.], radius_m=6.))
+        u, s = self.w.velocity([[12.5, 12.5, 12.5], [19., 19., 12.5], [100., 10., 5.]], 10, 110)
+        self.assertEqual(list(s), [0, 2, 2])
+        self.assertTrue(np.isnan(u[1:]).all())
+
 
 @unittest.skipUnless((lookup.DEFAULT_DIRECTORY / 'D110.npz').exists(), 'CFD lookup not exported')
 class RealFieldTest(unittest.TestCase):
