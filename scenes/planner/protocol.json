@@ -1,0 +1,70 @@
+{
+  "title": "Energy-aware multirotor routing through Hamburg HafenCity with CFD wind maps: pre-registered comparison",
+  "registered": "2026-12-01, committed before any evaluation run",
+  "seed": 20261201,
+  "pairs": {
+    "n": 40,
+    "straight_line_distance_m": [600, 1400],
+    "sites": "lattice columns (10 m grid) inside the region; 'ground' = open quay-level land (every 2 m height cell within 10 m between 4.5 and 5.5 m above water); 'roof' = flat roof (height >= 8 m, every cell within 10 m within 1 m of each other)",
+    "draw": "numpy default_rng(seed); each endpoint independently: kind ground or roof with probability 1/2, then a uniform site of that kind; reject until the distance is in range and origin != destination; draw until n pairs",
+    "endpoint": "the lowest graph node in the column above the site (graph = largest connected component, so both ends connect)",
+    "vertical_legs": "take-off and landing between the site and its endpoint node are identical for every planner and excluded from energy and time"
+  },
+  "graph": {
+    "region_m": {"x": [3650, 5050], "y": [650, 1850], "z": [15, 125]},
+    "spacing_m": {"horizontal": 10, "vertical": 5},
+    "clearance": "z >= (building heights max-filtered over a 10 m disc) + 10 m; z <= min(height map, 5 m) + 120 m",
+    "wind_validity": "every node and edge midpoint has a CFD value (status 0) in every lookup used, for every direction",
+    "edges": "26-connected plus horizontal (+-2,+-1,0) and (+-1,+-2,0); collision-checked every 2 m",
+    "search": "scipy.sparse.csgraph.dijkstra (exact)"
+  },
+  "energy": {
+    "model": "scenes/planner/energy.py (Zeng et al. 2019), unchanged",
+    "ground_speeds_m_s": [2.0, 20.0, 0.5],
+    "V_AIR_MAX_m_s": 20.0,
+    "edge_wind": "mean of the planner's wind at the two ends and the midpoint",
+    "edge_cost": "L * min_v (E_per_m(v) + lambda / v)",
+    "post_processing": "line-of-sight shortcutting (collision-free and not more expensive under the planner's own model, wind sampled every 2 m), then each final segment's speed re-chosen under the planner's own model; identical for every planner"
+  },
+  "execution": {
+    "model": "commanded ground speed held per segment; TRUE wind sampled every 2 m; power from energy.segment_power",
+    "infeasible": "any sample needing airspeed > V_AIR_MAX (or without a true wind value); counted and reported, never dropped",
+    "battery": "battery.simulate on the power trace resampled to 1 s; pass if final state of charge >= 20 %, no cutoff, no overload",
+    "packs": {"ZENG2019": "PACK_6S_5000 (battery.py)", "AIRSIM_GENERIC_QUAD": "Pack(n_series=3, capacity_Ah=3.0), assumed typical F450 pack"}
+  },
+  "conditions": {
+    "from_deg": "every direction present in all lookups used (110 only at registration); direction errors use the neighbouring sector",
+    "u_ref_m_s": [3.5, 5.5, 7.5],
+    "u_ref_source": "scenes/hafencity/results/wind-climate.json recommendation.Uref_levels_m_s (p25, p50, p75 of all hours, Hamburg-Fuhlsbuettel 2006-2025)",
+    "drones": ["ZENG2019", "AIRSIM_GENERIC_QUAD"],
+    "drag_factors": [1, 2],
+    "drag_factor_meaning": "parasite drag ratio d0 multiplied via dataclasses.replace",
+    "lambdas_W": [0, 25, 50, 100, 200],
+    "lambda_planners": ["P1", "P3", "P5"],
+    "forecast_speed_factors": [1.0, 0.8, 1.2],
+    "forecast_planners": ["P2", "P3", "P4", "P5"],
+    "direction_error_sectors": [-1, 1],
+    "direction_error_planners": ["P2", "P3", "P4", "P5"],
+    "direction_error_note": "plan with the neighbouring sector's direction and lookup at forecast factor 1; not run while only one direction exists"
+  },
+  "planners": {
+    "P0": "Shortest: minimum length, flown at the still-air max-range speed",
+    "P1": "Still air: minimum energy in zero wind (includes climb), flown at the still-air max-range speed (lambda > 0: the still-air speed minimising (P + lambda) / v). Main baseline",
+    "P2": "Speed only: P1's route, speeds re-chosen per segment with StationWind (forecast)",
+    "P3": "Station wind: route and speeds optimised with StationWind (forecast u_ref and direction)",
+    "P4": "CFD lookup ms-m1 (coarse), forecast u_ref and direction",
+    "P5": "CFD lookup ms-m2 (fine), forecast u_ref and direction",
+    "P6": "Oracle: route and speeds optimised with the truth field (upper bound, not deployable)",
+    "P7": "P5's route flown at the still-air max-range speed"
+  },
+  "truth": "finest exported lookup: ms-m3 if scenes/hafencity/lookup/ms-m3 exists, else ms-m2 (then P5 = P6 under a perfect forecast)",
+  "metrics": {
+    "headline": "mean and median propulsion-energy saving (%) of P5 vs P1 at lambda 0, perfect forecast, drag 1, ZENG2019, over all pairs and u_ref levels",
+    "saving": "100 * (E_P1 - E_X) / E_P1 per case (same pair, u_ref, drone, drag, lambda)",
+    "also": ["ladder P0..P7 (mean, median, 10th and 90th percentile, share of cases worse than P1)", "infeasible and battery-fail counts per planner", "forecast-error cases", "Pareto front (mean energy vs mean flight time over pairs) for P1, P3, P5 and P5's saving vs P1 at matched flight time (linear interpolation on P1's front)", "graph build, edge-cost build and per-query times"],
+    "infeasible_cases": "saving statistics use cases where both flights are feasible; the number of excluded cases is reported next to every statistic"
+  },
+  "figures": {
+    "paths": "pair 0 at the median u_ref (5.5 m/s), ZENG2019, drag 1, lambda 0, perfect forecast"
+  }
+}
