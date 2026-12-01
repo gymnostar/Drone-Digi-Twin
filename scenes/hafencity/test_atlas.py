@@ -3,6 +3,9 @@ import sys
 import unittest
 from pathlib import Path
 
+import json
+import shutil
+
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
@@ -10,6 +13,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / 'scripts'))
 import lookup  # noqa: E402
 import export_lookup as ex  # noqa: E402
+import geometry  # noqa: E402
+import prepare  # noqa: E402
 
 CENTRE = (4350., 1400.)
 
@@ -62,6 +67,35 @@ class AtlasRotationTest(unittest.TestCase):
         city_pt = ex.city_to_run_points(run_pt, -90., CENTRE)[0]     # inverse of the 90 degree rotation
         m = ex.solid_mask(h, np.array([city_pt[0]]), np.array([city_pt[1]]), np.array([10., 30.]), 90., CENTRE)
         self.assertTrue(m[0, 0, 0] and not m[0, 0, 1])
+
+
+class AtlasDomainTest(unittest.TestCase):
+    def test_no_solids_clipped_for_any_direction(self):
+        for theta in range(0, 360, 30):
+            h2, info = geometry.load_heights_turntable(float(theta))
+            self.assertEqual(info['solid_cells_clipped_at_domain_margins'], 0, theta)
+            self.assertEqual(h2.shape, (1000, 1150))
+
+    def test_prepared_case_domain_box_and_stopping(self):
+        name = 'unittest-atlas-tmp'
+        case = HERE / 'runs' / name
+        try:
+            prepare.main(name, 16., 200.)
+            p = json.loads((case / 'parameters.json').read_text())
+            self.assertEqual(p['domain']['y'], [400., 2400.])
+            self.assertEqual(p['stopping']['residualControl'], 1e-7)
+            self.assertEqual(p['turntable']['solid_cells_clipped_at_domain_margins'], 0)
+            self.assertEqual(p['base_cells'], [144, 125, 25])
+            self.assertIn('(3296 400 0)', (case / 'system/blockMeshDict').read_text())
+            self.assertIn('(5600 2400 400)', (case / 'system/blockMeshDict').read_text())
+            snappy = (case / 'system/snappyHexMeshDict').read_text()
+            self.assertIn('min (3450 500 -1); max (5250 2300 90);', snappy)
+            self.assertNotIn('turbine', snappy)
+            self.assertIn('residualControl {p 1e-7; U 1e-7;', (case / 'system/fvSolution').read_text())
+            probes = (case / 'system/sampleProbes').read_text()
+            self.assertTrue(all(f'z{z} ' in probes for z in (20, 40, 80)))
+        finally:
+            shutil.rmtree(case, ignore_errors=True)
 
 
 if __name__ == '__main__':

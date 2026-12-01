@@ -51,12 +51,14 @@ def load_heights(static=STATIC):
 # (outer boundary of the large connected solid area, left and upper arcs) in the full 6000 x 2880 m static driver.
 TURNTABLE_CENTRE, TURNTABLE_RADIUS = (4350., 1400.), 880.
 YT = 2300        # crop top for the turntable source (disc reaches y = 2280)
+Y1_ATLAS = 2400  # atlas runs: height grid / domain top, symmetric about the disc centre (120 m clearance each side)
 
 
 def load_heights_turntable(from_deg, wind_ref_deg=110., centre=TURNTABLE_CENTRE, radius=TURNTABLE_RADIUS, static=STATIC):
     """Heights (2 m cells, run frame, same grid as load_heights) of the solids inside the turntable disc, rotated about
     its centre by -alpha, alpha = wind_ref_deg - from_deg (counter-clockwise positive), so a wind from `from_deg`
     blows along +x.  Each 2 m cell takes the maximum over 4 x 4 sub-samples read from the 1 m mask.
+    The grid covers y Y0..Y1_ATLAS (the atlas domain), x X0..X1.
     Returns (h2, info); solids outside the domain margins are dropped as in load_heights and counted in info."""
     alpha = math.radians(wind_ref_deg - from_deg)
     ca, sa = math.cos(alpha), math.sin(alpha)
@@ -67,7 +69,7 @@ def load_heights_turntable(from_deg, wind_ref_deg=110., centre=TURNTABLE_CENTRE,
     top = solid.shape[0] - 1 - np.argmax(solid[::-1], axis=0)
     h1 = np.where(solid.any(axis=0), z[top] + 0.5, 0.).astype(np.float32)
     del b, solid
-    ny, nx = (Y1 - Y0) // DX, (X1 - X0) // DX
+    ny, nx = (Y1_ATLAS - Y0) // DX, (X1 - X0) // DX
     xc = X0 + DX * (np.arange(nx) + 0.5)
     yc = Y0 + DX * (np.arange(ny) + 0.5)
     off = (np.arange(4) - 1.5) * DX / 4

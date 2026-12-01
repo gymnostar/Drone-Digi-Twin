@@ -44,7 +44,8 @@ UREF, ZREF, Z0, KAPPA, CMU = 10., 50. + QUAY, 0.66, 0.41, 0.09
 Z0_GROUND = 0.01
 # Domain: split at 3456 so that the rough `upstream` patch ends on a base-cell face (about x = 3450).
 XS = [3296., 3456., 5600.]
-YB = (400., 2160.)
+YB_DEFAULT = (400., 2160.)
+YB_ATLAS = (400., 2400.)          # atlas runs: symmetric about the turntable centre y = 1400
 ZTOP = 400.
 BASE = 16.
 TURB_XY = (3600., 1360.)
@@ -91,6 +92,36 @@ def fit_inflow():
                 note='z = profile height + 4.75 m; fit over 17 points z 20-375 m; Uref 10 m/s imposed at 54.75 m')
 
 
+PROBE_HEIGHTS = (20., 40., 80.)
+PROBE_SPACING, PROBE_RADIUS = 170., 700.
+
+
+def probe_points(h2):
+    """Atlas convergence probes in the run frame: a regular 170 m grid inside the disc (radius 700 m), at z = 20, 40, 80 m.
+    A point is kept at a height only if every 2 m cell within 6 m of it is lower than the height (not in or next to a solid)."""
+    cx, cy = geometry.TURNTABLE_CENTRE
+    n = int(PROBE_RADIUS // PROBE_SPACING)
+    out = []
+    for z in PROBE_HEIGHTS:
+        for i in range(-n, n + 1):
+            for j in range(-n, n + 1):
+                x, y = cx + i * PROBE_SPACING, cy + j * PROBE_SPACING
+                if math.hypot(x - cx, y - cy) > PROBE_RADIUS:
+                    continue
+                ix, iy = int((x - 3300) // 2), int((y - 400) // 2)
+                if h2[iy - 3:iy + 4, ix - 3:ix + 4].max() < z:
+                    out.append((x, y, z))
+    return out
+
+
+def probe_dict(h2):
+    pts = probe_points(h2)
+    sets = ''.join(f'\n {"z%02d" % z} {{type cloud; axis xyz; points (' + ' '.join(f'({x:.2f} {y:.2f} {z:.2f})' for x, y, zz in pts if zz == z) + ');}'
+                   for z in PROBE_HEIGHTS)
+    return ('type sets; libs (sampling); interpolationScheme cellPoint; setFormat raw; fields (U);\n'
+            f'sets ({sets}\n);')
+
+
 def main(name, base=BASE, from_deg=None):
     started = time.perf_counter()
     if Path(name).name != name:
@@ -105,6 +136,7 @@ def main(name, base=BASE, from_deg=None):
         (case / rel).write_text(foam(kind, obj, text))
 
     atlas = from_deg is not None
+    YB = YB_ATLAS if atlas else YB_DEFAULT
     if atlas:
         h2r, clip = geometry.load_heights_turntable(from_deg)
         geo = geometry.main(case / 'constant/triSurface', h2r)
@@ -132,7 +164,7 @@ def main(name, base=BASE, from_deg=None):
     params = dict(name=name, wind_from_deg=from_deg if atlas else 110, uref_m_s=UREF, zref_m=ZREF, quay_m=QUAY, inflow_fit=fit,
                   ground_z0_m=Z0_GROUND, upstream_z0_m=Z0, closure='realizableKE', scheme='upwind',
                   base_cell_m=base, base_cells=[nx1 + nx2, ny, nz], actual_cell_m=actual, turbine=turbine,
-                  stopping=dict(endTime=4000, writeInterval=250, residualControl=1e-4), domain=dict(x=[XS[0], XS[2]], y=list(YB), z=[0, ZTOP]),
+                  stopping=dict(endTime=4000, writeInterval=250, residualControl=1e-7), domain=dict(x=[XS[0], XS[2]], y=list(YB), z=[0, ZTOP]),
                   geometry=geo, k_inlet_ref=k, eps_inlet_ref=eps)
     if atlas:
         del params['turbine']
@@ -161,13 +193,15 @@ boundary (
 );
 mergePatchPairs ();
 ''')
+    # level-1 box: the 110 deg station region, or (atlas) the whole disc, since the rotated planning region can sit anywhere in it
+    BOX = ('3450 500 -1', '5250 2300 90') if atlas else ('3450 600 -1', '5300 1950 90')
     turb_geom = '' if atlas else 'turbine {type searchableBox; min (3560 1320 -1); max (3900 1400 80);}\n'
     turb_region = '' if atlas else ' turbine {mode inside; levels ((1e15 2));}'
     put('system/snappyHexMeshDict', 'dictionary', 'snappyHexMeshDict', f'''
 castellatedMesh true; snap true; addLayers false;
 geometry {{
  city.stl {{type triSurfaceMesh; name city;}}
- box {{type searchableBox; min (3450 600 -1); max (5300 1950 90);}}
+ box {{type searchableBox; min ({BOX[0]}); max ({BOX[1]});}}
  {turb_geom}}}
 castellatedMeshControls
 {{
@@ -235,13 +269,14 @@ interpolationSchemes {default linear;}
 snGradSchemes {default corrected;}
 wallDist {method meshWave;}
 ''')
+    # residualControl 1e-7 is effectively off: on the finest mesh the 1e-4 stop fired at 453 iterations while the stations still moved 0.0067 U_ref.
     put('system/fvSolution', 'dictionary', 'fvSolution', '''
 solvers {
  p {solver GAMG; tolerance 1e-7; relTol .05; smoother GaussSeidel;}
  "(U|k|epsilon)" {solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol .1;}
 }
 SIMPLE {nNonOrthogonalCorrectors 1; consistent yes;
- residualControl {p 1e-4; U 1e-4; "(k|epsilon)" 1e-4;}}
+ residualControl {p 1e-7; U 1e-7; "(k|epsilon)" 1e-7;}}   // effectively off: always run the full endTime, judge convergence at the sampled points
 relaxationFactors {equations {U .9; ".*" .9;}}
 ''')
     put('system/decomposeParDict', 'dictionary', 'decomposeParDict',
@@ -268,6 +303,8 @@ sets {stations {type cloud; axis xyz; points (
     if atlas:                                        # probes around the turntable centre, 100 m up
         cx, cy = geometry.TURNTABLE_CENTRE
         probes = [f'({cx + dx:.2f} {cy:.2f} 100.00)' for dx in (-400., 0., 400.)]
+    if atlas:
+        put('system/sampleProbes', 'dictionary', 'sampleProbes', probe_dict(h2))
     put('system/controlDict', 'dictionary', 'controlDict', f'''
 application simpleFoam; startFrom startTime; startTime 0; stopAt endTime;
 endTime 4000; deltaT 1; writeControl timeStep; writeInterval 250;
