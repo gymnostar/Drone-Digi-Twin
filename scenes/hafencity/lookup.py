@@ -9,7 +9,8 @@ Three models share one signature, velocity(points (N,3), u_ref, from_deg) -> (U 
     StationWind  horizontally uniform log-law profile, as measured at a weather station (no buildings)
     ZeroWind     no wind
 status: 0 = CFD value, 1 = outside the grid (value from the inflow log-law profile), 2 = no value (inside a solid,
-below z = 0 or a NaN grid corner; U = NaN). ZeroWind and StationWind return 0 everywhere.
+below z = 0, a NaN grid corner, or outside the turntable disc of an atlas lookup; U = NaN). ZeroWind and StationWind
+return 0 everywhere.
 
 CLI:  python scenes/hafencity/lookup.py query <from_deg> <x> <y> <z> --u-ref 7 [--directory scenes/hafencity/lookup/ms-m2]
 """

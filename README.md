@@ -12,7 +12,7 @@ Develop a simulation environment for training and validating autonomous drones i
 ### Terrain and Buildings
 
 Geographical data sources:
-- Flat-ground SWiFT turbine benchmark; see [wind study](scenes/README.md).
+- Hamburg HafenCity, a district measured in a wind tunnel; see [wind scenes](scenes/README.md).
 - DLR building geometry.
 
 ### Wind Turbine
@@ -98,12 +98,12 @@ Therefore, simplify geometry for CFD while retaining relevant details for RF pro
 
 ## Wind scenes
 
-The wind scenes, wind lookup and energy comparison are in `scenes/`: the SWiFT turbine and the Hamburg HafenCity district. The Niigata scene was removed.
+The wind maps and the drone energy comparison are in `scenes/`, built on Hamburg HafenCity. The SWiFT turbine and Niigata scenes were removed (see the design decisions).
 
-- [Query the SWiFT turbine wind table](scenes/README.md#turbine-only-wind-lookup-and-energy-comparison) at a position, speed and inflow direction.
-- [Study explanation and results](scenes/README.md): what was done, implementation choices and limitations.
-- [HafenCity building scene](scenes/README.md#hafencity-building-scene): wind-tunnel data, run steps and first comparison.
-- [Cases and evidence](scenes/): preparation scripts, numerical checks and recorded metrics.
+- [Design decisions](scenes/README.md#design-decisions): every choice, why it was made and the evidence.
+- [HafenCity wind maps](scenes/README.md#hafencity-wind-maps): data, run steps, mesh study and the wind lookup command.
+- [City planner comparison](scenes/README.md#city-planner-comparison): how to run it and the headline result.
+- [Cases and evidence](scenes/): scripts, protocol, recorded metrics and figures.
 
 ## DLR work
 
