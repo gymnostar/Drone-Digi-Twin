@@ -8,7 +8,12 @@ TRUE wind (the finest CFD lookup) and scored: propulsion energy, flight time, ai
 Planners only use what an operator has before take-off: a forecast reference speed and direction, and (P4, P5) the
 precomputed CFD lookup for that direction scaled to the forecast speed. P6 sees the truth and is an upper bound.
 
-Writes comparison.csv (one row per case x planner), summary.json, ladder.png, pareto.png and paths.png.
+Each flight is scored twice: the pre-registered execution model (a sample needing airspeed > V_AIR_MAX makes the
+flight infeasible) and amendment 1 (columns a1_*: the autopilot saturates at V_AIR_MAX on the same track; see
+flight.saturated_speed). Savings are reported vs P1 (pre-registered baseline) and vs P2 (forecast-aware operator).
+
+Writes comparison.csv (one row per case x planner), summary.json, ladder.png, pareto.png (secondary) and paths.png.
+Truth is chosen automatically: ms-m3 once scenes/hafencity/lookup/ms-m3/D*.npz exists, else ms-m2.
 """
 import os
 
@@ -206,13 +211,21 @@ def route_job(job):
 # scoring
 # ---------------------------------------------------------------------------------------------------------------
 def score(points, speeds, fd, u, drone_name, drag):
+    """Score one flight in the true wind under the pre-registered execution model (abort when the airspeed limit is
+    exceeded) and under amendment 1 (the autopilot saturates at V_AIR_MAX; fields prefixed a1_)."""
     truth = G['winds'][G['truth']]
     drone = drone_variant(drone_name, drag)
-    r = flight.fly(points, speeds, truth, u, fd, drone)
-    soc, e_cell, ok = flight.battery_check(r['power'], r['dt'], PACKS[drone_name])
-    return dict(energy_J=r['energy_J'], time_s=r['time_s'], length_m=r['length_m'], max_airspeed=r['max_airspeed'],
-                feasible=r['feasible'], n_over_airspeed=r['n_over_airspeed'], n_no_wind=r['n_no_wind'],
-                soc_end=soc, battery_cell_J=e_cell, battery_pass=ok)
+    out = {}
+    for prefix, sat in (('', False), ('a1_', True)):
+        r = flight.fly(points, speeds, truth, u, fd, drone, saturate=sat)
+        soc, e_cell, ok = flight.battery_check(r['power'], r['dt'], PACKS[drone_name])
+        keys = ['energy_J', 'time_s', 'max_airspeed', 'feasible']
+        keys += ['n_truly_infeasible', 'saturated_fraction', 'extra_time_s'] if sat else ['n_over_airspeed', 'n_no_wind']
+        out.update({prefix + k: r[k] for k in keys})
+        out.update({prefix + 'soc_end': soc, prefix + 'battery_cell_J': e_cell, prefix + 'battery_pass': ok})
+        out[prefix + 'mean_speed'] = r['length_m'] / r['time_s']
+    out['length_m'] = r['length_m']
+    return out
 
 
 def evaluate(protocol, routed):
@@ -269,7 +282,6 @@ def evaluate(protocol, routed):
                                        plan_s=r['plan_s'], note=note)
                             if r['points'] is not None:
                                 row.update(score(r['points'], speeds, fd, u, drone, drag))
-                                row['mean_speed'] = row['length_m'] / row['time_s']
                             rows.append(row)
     return rows
 
@@ -282,28 +294,40 @@ def stats(values, excluded=0):
     if len(v) == 0:
         return dict(n=0, n_excluded=excluded)
     return dict(n=int(len(v)), n_excluded=int(excluded), mean=float(v.mean()), median=float(np.median(v)),
-                p10=float(np.percentile(v, 10)), p90=float(np.percentile(v, 90)),
-                share_worse_than_P1=float(np.mean(v < 0)))
+                p10=float(np.percentile(v, 10)), p90=float(np.percentile(v, 90)), share_worse=float(np.mean(v < 0)))
 
 
-def savings(rows, planner, sel, feasible_only=True):
-    """Energy saving (%) of `planner` vs P1 in the matching cases, both flights feasible (pre-registered); with
-    feasible_only=False infeasible flights are kept with the energy the model computes for them (supplementary)."""
-    base = {(r['pair'], r['from_deg'], r['u_ref'], r['drone'], r['drag'], r['lam']): r for r in rows
-            if r['planner'] == 'P1'}
+def savings(rows, planner, sel, model='', base='P1', feasible_only=True):
+    """Energy saving (%) of `planner` vs `base` in matching cases. model '' = pre-registered execution (cases where
+    either flight is infeasible are excluded), 'a1_' = amendment 1 (saturation; only truly infeasible flights are
+    excluded). Base P1 does not use the forecast; base P2 is matched on the same forecast (same operator information).
+    feasible_only=False keeps infeasible flights with their computed energy (supplementary)."""
+    def key(r):
+        k = (r['pair'], r['from_deg'], r['u_ref'], r['drone'], r['drag'], r['lam'])
+        return k + (r['forecast'], r['dir_err']) if base == 'P2' else k
+    ref = {key(r): r for r in rows if r['planner'] == base}
     s, excl = [], 0
     for r in rows:
         if r['planner'] != planner or not sel(r):
             continue
-        b = base[(r['pair'], r['from_deg'], r['u_ref'], r['drone'], r['drag'], r['lam'])]
-        if not (r['found'] and b['found'] and ((r['feasible'] and b['feasible']) or not feasible_only)):
+        b = ref.get(key(r))
+        if b is None:
+            continue
+        ok = r['found'] and b['found'] and ((r[model + 'feasible'] and b[model + 'feasible']) or not feasible_only)
+        if not ok:
             excl += 1
             continue
-        s.append(100.0 * (b['energy_J'] - r['energy_J']) / b['energy_J'])
+        s.append(100.0 * (b[model + 'energy_J'] - r[model + 'energy_J']) / b[model + 'energy_J'])
     return s, excl
 
 
-def summarise(protocol, rows, timing):
+AMENDMENT_1 = ('amendment 1, added after the first evaluation because 44/120 headline cases were excluded as '
+               'infeasible; the pre-registered model stays reported unchanged: when the commanded ground speed would '
+               'need airspeed > V_AIR_MAX the drone flies its track at the largest ground speed within V_AIR_MAX; a '
+               'flight is infeasible only where no positive ground speed exists (truly infeasible)')
+
+
+def model_report(rows, protocol, model):
     c = protocol['conditions']
     us = [float(u) for u in c['u_ref_m_s']]
     perfect = lambda r: r['lam'] == 0 and r['forecast'] == 1.0 and r['dir_err'] == 0  # noqa: E731
@@ -313,58 +337,80 @@ def summarise(protocol, rows, timing):
         v = [r[key] for r in rows if r['planner'] == planner and sel(r) and r['found']]
         return float(np.mean(v)) if v else None
 
+    out = dict(headline=dict(P5_vs_P1=stats(*savings(rows, 'P5', head, model)),
+                             P5_vs_P2=stats(*savings(rows, 'P5', head, model, 'P2')),
+                             P5_vs_P1_including_infeasible=stats(*savings(rows, 'P5', head, model, 'P1', False))))
+    ladder = {}
+    for p in PLANNERS:
+        ent = dict(vs_P1=stats(*savings(rows, p, head, model)),
+                   vs_P2=stats(*savings(rows, p, head, model, 'P2')),
+                   n_infeasible=sum(r['found'] and not r[model + 'feasible'] for r in rows
+                                    if r['planner'] == p and head(r)),
+                   mean_energy_kJ=(mean_of(p, model + 'energy_J', head) or 0) / 1e3,
+                   mean_time_s=mean_of(p, model + 'time_s', head), mean_length_m=mean_of(p, 'length_m', head),
+                   mean_ground_speed=mean_of(p, model + 'mean_speed', head))
+        if model == 'a1_':
+            ent['mean_saturated_fraction'] = mean_of(p, 'a1_saturated_fraction', head)
+            ent['mean_extra_time_s'] = mean_of(p, 'a1_extra_time_s', head)
+        for u in us:
+            ent[f'u_ref_{u}'] = dict(vs_P1=stats(*savings(rows, p, lambda r, u=u: head(r) and r['u_ref'] == u, model)),
+                                     vs_P2=stats(*savings(rows, p, lambda r, u=u: head(r) and r['u_ref'] == u, model,
+                                                          'P2')))
+        ladder[p] = ent
+    out['ladder_headline_config'] = ladder
+    out['ladder_by_drone_drag'] = {
+        f'{dr}_drag{dg}': {p: dict(vs_P1=stats(*savings(rows, p, lambda r, dr=dr, dg=dg: perfect(r) and r['drone'] == dr
+                                                         and r['drag'] == float(dg), model)),
+                                   vs_P2=stats(*savings(rows, p, lambda r, dr=dr, dg=dg: perfect(r) and r['drone'] == dr
+                                                         and r['drag'] == float(dg), model, 'P2')))
+                           for p in PLANNERS}
+        for dr in c['drones'] for dg in c['drag_factors']}
+    out['forecast_error'] = {
+        f'{dr}_drag{dg}': {f'factor_{f}': {p: stats(*savings(rows, p, lambda r, f=f, dr=dr, dg=dg: r['lam'] == 0
+                                                             and r['forecast'] == f and r['dir_err'] == 0
+                                                             and r['drone'] == dr and r['drag'] == float(dg), model))
+                                           for p in c['forecast_planners']} for f in c['forecast_speed_factors']}
+        for dr in c['drones'] for dg in c['drag_factors']}
+    fz = {}
+    for p in PLANNERS:
+        rs = [r for r in rows if r['planner'] == p and r['found']]
+        fz[p] = dict(rows=len(rs), infeasible=sum(not r[model + 'feasible'] for r in rs),
+                     battery_fail=sum(not r[model + 'battery_pass'] for r in rs),
+                     min_soc_end=min((r[model + 'soc_end'] for r in rs), default=None),
+                     max_airspeed=max((r[model + 'max_airspeed'] for r in rs), default=None))
+        if model == 'a1_':
+            fz[p].update(mean_saturated_fraction=float(np.mean([r['a1_saturated_fraction'] for r in rs])),
+                         max_saturated_fraction=float(np.max([r['a1_saturated_fraction'] for r in rs])),
+                         flights_with_saturation=sum(r['a1_saturated_fraction'] > 0 for r in rs))
+    out['feasibility_all_rows'] = fz
+    out['secondary_lambda_sweep'] = pareto(rows, protocol, model)
+    return out
+
+
+def summarise(protocol, rows, timing):
+    us = [float(u) for u in protocol['conditions']['u_ref_m_s']]
     out = dict(protocol='scenes/planner/protocol.json', truth=G['truth'],
                truth_note=('truth = ms-m2, so P6 (oracle) = P5 under a perfect forecast' if G['truth'] == 'ms-m2'
                            else f'truth = {G["truth"]}'),
                directions=G['directions'],
                direction_error=('run' if len(G['directions']) > 1 else 'not run: only one direction available'),
                u_ref_m_s=us, n_pairs=len(G['pairs']), n_rows=len(rows),
-               excluded_from_energy='take-off and landing vertical legs between each site and its endpoint node')
-    s, ex = savings(rows, 'P5', head)
-    out['headline'] = dict(definition=protocol['metrics']['headline'], P5_vs_P1=stats(s, ex),
-                           supplementary_including_infeasible=stats(*savings(rows, 'P5', head, False)),
-                           supplementary_note='not pre-registered: same cases, infeasible flights kept with their '
-                                              'computed energy')
-    ladder = {}
-    for p in PLANNERS:
-        s, ex = savings(rows, p, head)
-        ent = dict(all_u_ref=stats(s, ex), all_u_ref_including_infeasible=stats(*savings(rows, p, head, False)),
-                   n_infeasible=sum(r['found'] and not r['feasible'] for r in rows if r['planner'] == p and head(r)),
-                   mean_energy_kJ=(mean_of(p, 'energy_J', head) or 0) / 1e3, mean_time_s=mean_of(p, 'time_s', head),
-                   mean_length_m=mean_of(p, 'length_m', head), mean_ground_speed=mean_of(p, 'mean_speed', head))
-        for u in us:
-            s, ex = savings(rows, p, lambda r, u=u: head(r) and r['u_ref'] == u)
-            ent[f'u_ref_{u}'] = stats(s, ex)
-        ladder[p] = ent
-    out['ladder_headline_config'] = ladder
-    out['ladder_by_drone_drag'] = {
-        f'{dr}_drag{dg}': {p: stats(*savings(rows, p, lambda r, dr=dr, dg=dg: perfect(r) and r['drone'] == dr
-                                             and r['drag'] == float(dg))) for p in PLANNERS}
-        for dr in c['drones'] for dg in c['drag_factors']}
-    out['forecast_error'] = {
-        f'{dr}_drag{dg}': {f'factor_{f}': {p: stats(*savings(rows, p, lambda r, f=f, dr=dr, dg=dg: r['lam'] == 0
-                                                             and r['forecast'] == f and r['dir_err'] == 0
-                                                             and r['drone'] == dr and r['drag'] == float(dg)))
-                                           for p in c['forecast_planners']} for f in c['forecast_speed_factors']}
-        for dr in c['drones'] for dg in c['drag_factors']}
-    # feasibility and battery, every row
-    fz = {}
-    for p in PLANNERS:
-        rs = [r for r in rows if r['planner'] == p]
-        fz[p] = dict(rows=len(rs), no_route=sum(not r['found'] for r in rs),
-                     infeasible=sum(r['found'] and not r['feasible'] for r in rs),
-                     battery_fail=sum(r['found'] and not r['battery_pass'] for r in rs),
-                     min_soc_end=min((r['soc_end'] for r in rs if r['found']), default=None),
-                     max_airspeed=max((r['max_airspeed'] for r in rs if r['found']), default=None))
-    out['feasibility_all_rows'] = fz
-    out['pareto'] = pareto(rows, protocol)
+               excluded_from_energy='take-off and landing vertical legs between each site and its endpoint node',
+               headline_definition=protocol['metrics']['headline'],
+               baselines='P1 (still air) is the pre-registered baseline; P2 (forecast speed adaptation on the '
+                         'still-air route, the weather-station-aware operator) is added with amendment 1 to show '
+                         'what CFD adds over a forecast',
+               lambda_sweep_note='secondary: lambda > 0 pushes the fixed-speed P1 to the 20 m/s cap, so the '
+                                 'fronts are nearly degenerate; kept for completeness, not a headline',
+               preregistered=model_report(rows, protocol, ''),
+               amendment_1=dict(definition=AMENDMENT_1, **model_report(rows, protocol, 'a1_')))
     out['compute'] = timing
-    plan_s = {p: float(np.mean([r['plan_s'] for r in rows if r['planner'] == p])) for p in PLANNERS}
-    out['compute']['mean_plan_query_s_by_planner'] = plan_s
+    out['compute']['mean_plan_query_s_by_planner'] = {
+        p: float(np.mean([r['plan_s'] for r in rows if r['planner'] == p])) for p in PLANNERS}
     return out
 
 
-def pareto(rows, protocol):
+def pareto(rows, protocol, model=''):
     c = protocol['conditions']
     lams = [float(x) for x in c['lambdas_W']]
     res = {}
@@ -374,14 +420,14 @@ def pareto(rows, protocol):
                 sel = [r for r in rows if r['drone'] == dr and r['drag'] == dg and r['u_ref'] == u
                        and r['forecast'] == 1.0 and r['dir_err'] == 0]
                 ok_pairs = {r['pair'] for r in sel} - {r['pair'] for r in sel if r['planner'] in c['lambda_planners']
-                                                         and not (r['found'] and r['feasible'])}
+                                                         and not (r['found'] and r[model + 'feasible'])}
                 front = {}
                 for p in c['lambda_planners']:
                     pts = []
                     for lam in lams:
                         rs = [r for r in sel if r['planner'] == p and r['lam'] == lam and r['pair'] in ok_pairs]
-                        pts.append(dict(lam=lam, mean_time_s=float(np.mean([r['time_s'] for r in rs])),
-                                        mean_energy_kJ=float(np.mean([r['energy_J'] for r in rs])) / 1e3))
+                        pts.append(dict(lam=lam, mean_time_s=float(np.mean([r[model + 'time_s'] for r in rs])),
+                                        mean_energy_kJ=float(np.mean([r[model + 'energy_J'] for r in rs])) / 1e3))
                     front[p] = pts
                 matched = {}
                 t1 = np.array([q['mean_time_s'] for q in front['P1']])
@@ -408,27 +454,32 @@ COLORS = dict(P0='#7f7f7f', P1='#1f77b4', P2='#17becf', P3='#2ca02c', P4='#ff7f0
 
 
 def plot_ladder(summary, path):
+    """Savings vs P1 by planner and u_ref, pre-registered execution (left) and amendment 1 (right)."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    lad = summary['ladder_headline_config']
     us = summary['u_ref_m_s']
     ps = [p for p in PLANNERS if p != 'P1']
-    fig, ax = plt.subplots(figsize=(9, 4.5))
-    w = 0.8 / len(us)
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.5), sharey=True)
     shades = ['#9ecae1', '#4292c6', '#08519c']
-    for i, u in enumerate(us):
-        st = [lad[p][f'u_ref_{u}'] for p in ps]
-        x = np.arange(len(ps)) + (i - (len(us) - 1) / 2) * w
-        mean = [s.get('mean', np.nan) for s in st]
-        lo = [s.get('mean', 0) - s.get('p10', 0) for s in st]
-        hi = [s.get('p90', 0) - s.get('mean', 0) for s in st]
-        ax.bar(x, mean, w, yerr=[lo, hi], capsize=2, color=shades[i % 3], label=f'u_ref {u:g} m/s')
-    ax.axhline(0, color='k', lw=0.8)
-    ax.set_xticks(np.arange(len(ps)), ps)
-    ax.set_ylabel('energy saving vs P1 (still air), %')
-    ax.set_title('Mean saving per case (bars) with 10th-90th percentile; ZENG2019, drag 1, lambda 0, perfect forecast')
-    ax.legend(frameon=False)
+    w = 0.8 / len(us)
+    for ax, (model, title) in zip(axes, (('preregistered', 'pre-registered execution (infeasible cases excluded)'),
+                                         ('amendment_1', 'amendment 1: airspeed saturation'))):
+        lad = summary[model]['ladder_headline_config']
+        for i, u in enumerate(us):
+            st = [lad[p][f'u_ref_{u}']['vs_P1'] for p in ps]
+            x = np.arange(len(ps)) + (i - (len(us) - 1) / 2) * w
+            mean = [s.get('mean', np.nan) for s in st]
+            lo = [s.get('mean', 0) - s.get('p10', 0) for s in st]
+            hi = [s.get('p90', 0) - s.get('mean', 0) for s in st]
+            n = min(s['n'] for s in st)
+            ax.bar(x, mean, w, yerr=[lo, hi], capsize=2, color=shades[i % 3], label=f'u_ref {u:g} m/s (n >= {n})')
+        ax.axhline(0, color='k', lw=0.8)
+        ax.set_xticks(np.arange(len(ps)), ps)
+        ax.set_title(title, fontsize=10)
+        ax.legend(frameon=False, fontsize=8)
+    axes[0].set_ylabel('energy saving vs P1 (still air), %')
+    fig.suptitle('Mean saving per case (bars), 10th-90th percentile; ZENG2019, drag 1, lambda 0, perfect forecast')
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -441,7 +492,8 @@ def plot_pareto(summary, path):
     us = summary['u_ref_m_s']
     fig, axes = plt.subplots(1, len(us), figsize=(4.2 * len(us), 4))
     for ax, u in zip(np.atleast_1d(axes), us):
-        fr = summary['pareto'][f'{HEADLINE["drone"]}_drag{HEADLINE["drag"]:g}_u{u:g}']['front']
+        fr = summary['amendment_1']['secondary_lambda_sweep'][
+            f'{HEADLINE["drone"]}_drag{HEADLINE["drag"]:g}_u{u:g}']['front']
         for p, pts in fr.items():
             t = [q['mean_time_s'] for q in pts]
             e = [q['mean_energy_kJ'] for q in pts]
@@ -453,7 +505,7 @@ def plot_pareto(summary, path):
         ax.set_xlabel('mean flight time, s')
         ax.set_ylabel('mean propulsion energy, kJ')
         ax.legend(frameon=False, fontsize=8)
-    fig.suptitle('Energy vs time over lambda (labels, W); ZENG2019, drag 1, perfect forecast')
+    fig.suptitle('SECONDARY: energy vs time over lambda (labels, W), amendment 1 execution; ZENG2019, drag 1')
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -567,8 +619,12 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     fields = ['pair', 'from_deg', 'u_ref', 'drone', 'drag', 'lam', 'forecast', 'dir_err', 'planner', 'truth', 'found',
-              'feasible', 'battery_pass', 'energy_J', 'time_s', 'length_m', 'mean_speed', 'max_airspeed',
-              'n_over_airspeed', 'n_no_wind', 'soc_end', 'battery_cell_J', 'n_waypoints', 'plan_s', 'note']
+              'length_m', 'n_waypoints', 'plan_s',
+              'feasible', 'battery_pass', 'energy_J', 'time_s', 'mean_speed', 'max_airspeed', 'n_over_airspeed',
+              'n_no_wind', 'soc_end', 'battery_cell_J',
+              'a1_feasible', 'a1_battery_pass', 'a1_energy_J', 'a1_time_s', 'a1_mean_speed', 'a1_max_airspeed',
+              'a1_n_truly_infeasible', 'a1_saturated_fraction', 'a1_extra_time_s', 'a1_soc_end', 'a1_battery_cell_J',
+              'note']
     with open(out / 'comparison.csv', 'w', newline='') as fh:
         w = csv.DictWriter(fh, fields)
         w.writeheader()
@@ -579,9 +635,12 @@ def main():
     plot_paths(routed, protocol, out / 'paths.png')
     summary['compute']['total_runtime_s'] = time.time() - t0
     (out / 'summary.json').write_text(json.dumps(summary, indent=1))
-    h = summary['headline']['P5_vs_P1']
-    print(f'headline P5 vs P1: mean {h.get("mean", float("nan")):.2f} %, median {h.get("median", float("nan")):.2f} % '
-          f'(n {h["n"]}, excluded {h["n_excluded"]}); total {summary["compute"]["total_runtime_s"]:.0f} s')
+    for model in ('preregistered', 'amendment_1'):
+        for base in ('P1', 'P2'):
+            h = summary[model]['headline'][f'P5_vs_{base}']
+            print(f'{model} P5 vs {base}: mean {h.get("mean", float("nan")):.2f} %, '
+                  f'median {h.get("median", float("nan")):.2f} % (n {h["n"]}, excluded {h["n_excluded"]})')
+    print(f'total {summary["compute"]["total_runtime_s"]:.0f} s')
 
 
 if __name__ == '__main__':

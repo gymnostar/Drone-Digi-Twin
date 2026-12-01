@@ -136,6 +136,29 @@ class TestExecution(unittest.TestCase):
         self.assertTrue(np.all(np.isinf(e[flight.SPEEDS > 8.0])))
         self.assertTrue(np.all(np.isfinite(e[flight.SPEEDS <= 8.0])))
 
+    def test_amendment_1_saturates_at_the_airspeed_limit(self):
+        d = energy.ZENG2019
+        pts = np.array([[0.0, 0, 50], [200.0, 0, 50]])
+        # headwind 12 m/s, commanded 10 m/s -> saturated ground speed 8 m/s (airspeed exactly 20)
+        r = flight.fly(pts, [10.0], UniformWind([-12.0, 0, 0]), 1.0, 0.0, d, saturate=True)
+        self.assertTrue(r['feasible'])
+        self.assertAlmostEqual(r['saturated_fraction'], 1.0)
+        self.assertAlmostEqual(r['time_s'], 200 / 8, places=9)
+        self.assertAlmostEqual(r['extra_time_s'], 200 / 8 - 200 / 10, places=9)
+        self.assertAlmostEqual(r['energy_J'], float(energy.power_level(20.0, d)) * 200 / 8, places=6)
+        # crosswind 12 m/s: g = sqrt(20^2 - 12^2) = 16 m/s
+        g, bad = flight.saturated_speed(np.array([[1.0, 0, 0]]), np.array([18.0]), np.array([[0.0, 12.0, 0]]))
+        self.assertAlmostEqual(g[0], 16.0)
+        self.assertFalse(bad[0])
+        # below the limit nothing changes
+        r = flight.fly(pts, [10.0], UniformWind([-8.0, 0, 0]), 1.0, 0.0, d, saturate=True)
+        self.assertEqual(r['saturated_fraction'], 0.0)
+        self.assertAlmostEqual(r['extra_time_s'], 0.0)
+        # headwind stronger than the limit: no forward progress -> truly infeasible
+        r = flight.fly(pts, [10.0], UniformWind([-21.0, 0, 0]), 1.0, 0.0, d, saturate=True)
+        self.assertFalse(r['feasible'])
+        self.assertGreater(r['n_truly_infeasible'], 0)
+
     def test_shortcut_never_raises_the_planners_cost(self):
         class Open:
             def segments_free(self, a, b):

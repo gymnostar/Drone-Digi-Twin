@@ -66,5 +66,12 @@
   },
   "figures": {
     "paths": "pair 0 at the median u_ref (5.5 m/s), ZENG2019, drag 1, lambda 0, perfect forecast"
+  },
+  "amendment_1": {
+    "added": "2026-12-01, after the first evaluation, because 44/120 headline cases were excluded as infeasible; the pre-registered model stays reported unchanged",
+    "execution": "when the commanded ground speed would need airspeed > V_AIR_MAX, the drone flies the same track at the largest ground speed g <= commanded with |g t - w| <= V_AIR_MAX; energy and time follow from g; a flight is (truly) infeasible only where no positive g exists or the true wind is missing",
+    "recorded": ["saturated fraction of path length", "extra time vs the commanded speeds", "truly-infeasible flag"],
+    "second_baseline": "savings also reported vs P2 (still-air route with forecast speed adaptation, matched on the same forecast), the weather-station-aware operator; P1 stays the pre-registered baseline",
+    "lambda_sweep": "demoted to a secondary result (lambda > 0 drives the fixed-speed P1 to the 20 m/s cap)"
   }
 }

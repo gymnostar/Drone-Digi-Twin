@@ -148,22 +148,48 @@ def plan_speeds(model, points):
     return segment_cost(model, p[:-1], p[1:])[1]
 
 
-def fly(points, speeds, truth, u_ref, from_deg, drone):
+def saturated_speed(direction, v, wind):
+    """Amendment 1 (added after the first evaluation because 44/120 headline cases were excluded as infeasible; the
+    pre-registered model stays reported unchanged): real autopilots saturate instead of aborting. The drone keeps its
+    track t and flies the largest ground speed g <= v whose airspeed |g t - w| is within V_AIR_MAX:
+    g = t.w + sqrt((t.w)^2 - |w|^2 + V_AIR_MAX^2). Returns (g, truly_infeasible) where truly_infeasible marks samples
+    with no positive g (the wind is too strong to make progress along the track) or no wind value."""
+    tw = np.sum(direction * wind, axis=-1)
+    disc = tw**2 - np.sum(wind * wind, axis=-1) + V_AIR_MAX**2
+    with np.errstate(invalid='ignore'):
+        g_max = tw + np.sqrt(np.where(disc >= 0, disc, np.nan))
+    bad = ~(g_max > 0)                                   # NaN (no root or no wind) or no forward progress
+    g = np.where(bad, v, np.minimum(v, g_max))
+    return g, bad
+
+
+def fly(points, speeds, truth, u_ref, from_deg, drone, saturate=False):
     """Fly the path at the commanded ground speeds through the true wind (sampled every 2 m). Returns energy (J),
-    time (s), length (m), feasibility and the power trace (W per sub-step) with its durations (s)."""
+    time (s), length (m), feasibility and the power trace (W per sub-step) with its durations (s).
+
+    saturate=False: pre-registered model, any sample needing airspeed > V_AIR_MAX makes the flight infeasible.
+    saturate=True: amendment 1 (see saturated_speed); the flight is infeasible only where no positive ground speed
+    works. Also returns the saturated fraction of path length and the extra time against the commanded speeds."""
     p = np.asarray(points, float)
     mids, dl, seg, d, L = _substeps(p[:-1], p[1:])
     w, _ = truth.velocity(mids, u_ref, from_deg)
-    v = np.asarray(speeds, float)[seg]
+    v_cmd = np.asarray(speeds, float)[seg]
+    v, truly = (v_cmd, None) if not saturate else saturated_speed(d[seg], v_cmd, w)
     va = v[:, None] * d[seg] - w
     air = np.linalg.norm(va, axis=1)
     P = energy.segment_power(d[seg], v, w, drone)
     dt = dl / v
     no_wind = int(np.isnan(w).any(axis=1).sum())
-    over = int(np.sum(air > V_AIR_MAX))
-    return dict(energy_J=float(np.nansum(P * dt)), time_s=float(dt.sum()), length_m=float(L.sum()),
-                max_airspeed=float(np.nanmax(air)), n_over_airspeed=over, n_no_wind=no_wind,
-                feasible=bool(over == 0 and no_wind == 0), power=P, dt=dt)
+    over = int(np.sum(air > V_AIR_MAX + 1e-9))
+    out = dict(energy_J=float(np.nansum(P * dt)), time_s=float(dt.sum()), length_m=float(L.sum()),
+               max_airspeed=float(np.nanmax(air)), n_over_airspeed=over, n_no_wind=no_wind,
+               feasible=bool(over == 0 and no_wind == 0), power=P, dt=dt)
+    if saturate:
+        sat = v < v_cmd - 1e-12
+        out.update(feasible=bool(not truly.any()), n_truly_infeasible=int(truly.sum()),
+                   saturated_fraction=float(dl[sat].sum() / dl.sum()),
+                   extra_time_s=float(dt.sum() - (dl / v_cmd).sum()))
+    return out
 
 
 def battery_check(power, dt, pack, step=1.0):
