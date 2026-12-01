@@ -10,6 +10,10 @@ system/sampleStations (173 station points + 2 INFLOW points, z = h + 4.75 m
 in the PALM frame, wind along +x).  Then run scripts/run.py mesh|solve|sample
 and scripts/evaluate.py.
 
+Atlas runs (--from-deg THETA): the city is the turntable disc only (geometry.TURNTABLE_*), rotated about its centre
+by -(110 - THETA) deg so that a wind from THETA blows along +x of the run frame; domain, mesh and inflow stay as for 110.
+No stations and no turbine box.  The rotation is recorded in parameters.json under `turntable`; height2m.npy is in the run frame.
+
 Data (CC BY 3.0, Gronemeier et al. 2021, https://doi.org/10.25835/0015082):
 put the wind-tunnel measurement and simulation-input zips in data/raw/ and
 unzip them there and into data/extracted/ respectively (both git-ignored):
@@ -40,9 +44,12 @@ UREF, ZREF, Z0, KAPPA, CMU = 10., 50. + QUAY, 0.66, 0.41, 0.09
 Z0_GROUND = 0.01
 # Domain: split at 3456 so that the rough `upstream` patch ends on a base-cell face (about x = 3450).
 XS = [3296., 3456., 5600.]
-YB = (400., 2160.)
+YB_DEFAULT = (400., 2160.)
+YB_ATLAS = (400., 2400.)          # atlas runs: symmetric about the turntable centre y = 1400
 ZTOP = 400.
 BASE = 16.
+TURB_XY = (3600., 1360.)
+TURB_BOX = ([3560., 1320., -1.], [3900., 1400., 80.])
 
 
 def foam(kind, obj, body):
@@ -85,7 +92,37 @@ def fit_inflow():
                 note='z = profile height + 4.75 m; fit over 17 points z 20-375 m; Uref 10 m/s imposed at 54.75 m')
 
 
-def main(name):
+PROBE_HEIGHTS = (20., 40., 80.)
+PROBE_SPACING, PROBE_RADIUS = 170., 700.
+
+
+def probe_points(h2):
+    """Atlas convergence probes in the run frame: a regular 170 m grid inside the disc (radius 700 m), at z = 20, 40, 80 m.
+    A point is kept at a height only if every 2 m cell within 6 m of it is lower than the height (not in or next to a solid)."""
+    cx, cy = geometry.TURNTABLE_CENTRE
+    n = int(PROBE_RADIUS // PROBE_SPACING)
+    out = []
+    for z in PROBE_HEIGHTS:
+        for i in range(-n, n + 1):
+            for j in range(-n, n + 1):
+                x, y = cx + i * PROBE_SPACING, cy + j * PROBE_SPACING
+                if math.hypot(x - cx, y - cy) > PROBE_RADIUS:
+                    continue
+                ix, iy = int((x - 3300) // 2), int((y - 400) // 2)
+                if h2[iy - 3:iy + 4, ix - 3:ix + 4].max() < z:
+                    out.append((x, y, z))
+    return out
+
+
+def probe_dict(h2):
+    pts = probe_points(h2)
+    sets = ''.join(f'\n {"z%02d" % z} {{type cloud; axis xyz; points (' + ' '.join(f'({x:.2f} {y:.2f} {z:.2f})' for x, y, zz in pts if zz == z) + ');}'
+                   for z in PROBE_HEIGHTS)
+    return ('type sets; libs (sampling); interpolationScheme cellPoint; setFormat raw; fields (U);\n'
+            f'sets ({sets}\n);')
+
+
+def main(name, base=BASE, from_deg=None):
     started = time.perf_counter()
     if Path(name).name != name:
         raise ValueError('Run name must be one directory name.')
@@ -98,17 +135,43 @@ def main(name):
     def put(rel, kind, obj, text):
         (case / rel).write_text(foam(kind, obj, text))
 
-    geo = geometry.main(case / 'constant/triSurface')
+    atlas = from_deg is not None
+    YB = YB_ATLAS if atlas else YB_DEFAULT
+    if atlas:
+        h2r, clip = geometry.load_heights_turntable(from_deg)
+        geo = geometry.main(case / 'constant/triSurface', h2r)
+    else:
+        geo = geometry.main(case / 'constant/triSurface')
     (case / 'constant/triSurface/height2m.npy').rename(case / 'height2m.npy')
     fit = fit_inflow()
     d, ustar = fit['d_m'], fit['ustar_m_s']
     k = ustar ** 2 / math.sqrt(CMU)
     eps = ustar ** 3 / (KAPPA * (ZREF - d + Z0))
-    nx1, nx2, ny, nz = round((XS[1] - XS[0]) / BASE), round((XS[2] - XS[1]) / BASE), round((YB[1] - YB[0]) / BASE), round(ZTOP / BASE)
-    params = dict(name=name, wind_from_deg=110, uref_m_s=UREF, zref_m=ZREF, quay_m=QUAY, inflow_fit=fit,
+    nx1, nx2, ny, nz = (max(1, round((XS[1] - XS[0]) / base)), max(1, round((XS[2] - XS[1]) / base)),
+                        max(1, round((YB[1] - YB[0]) / base)), max(1, round(ZTOP / base)))
+    actual = dict(dx_block1=(XS[1] - XS[0]) / nx1, dx_block2=(XS[2] - XS[1]) / nx2,
+                  dy=(YB[1] - YB[0]) / ny, dz=ZTOP / nz)
+    # Turbine wake refinement (turbine itself is OFF): planned tower base on the quay, 32.1 m hub, D 27 m.
+    h2 = np.load(case / 'height2m.npy')                  # [ny, nx], 2 m cells, x0 3300, y0 400
+    iy, ix = np.mgrid[0:h2.shape[0], 0:h2.shape[1]]
+    near = np.hypot(3300 + 2 * ix + 1 - TURB_XY[0], 400 + 2 * iy + 1 - TURB_XY[1]) <= 30
+    tall = near & (h2 > 6)
+    turbine = dict(active=False, tower_base_xy=list(TURB_XY), base_z_m=5.0, hub_height_above_base_m=32.1, rotor_diameter_m=27.0,
+                   refinement_box=dict(min=TURB_BOX[0], max=TURB_BOX[1], level=2),
+                   clearance_check=dict(radius_m=30, threshold_m=6, cells_in_radius=int(near.sum()),
+                                        cells_above_threshold=int(tall.sum()), max_height_in_radius_m=float(h2[near].max()),
+                                        clear=not bool(tall.any()), note='height2m.npy values compared directly with 6 m'))
+    params = dict(name=name, wind_from_deg=from_deg if atlas else 110, uref_m_s=UREF, zref_m=ZREF, quay_m=QUAY, inflow_fit=fit,
                   ground_z0_m=Z0_GROUND, upstream_z0_m=Z0, closure='realizableKE', scheme='upwind',
-                  base_cell_m=BASE, base_cells=[nx1 + nx2, ny, nz], domain=dict(x=[XS[0], XS[2]], y=list(YB), z=[0, ZTOP]),
+                  base_cell_m=base, base_cells=[nx1 + nx2, ny, nz], actual_cell_m=actual, turbine=turbine,
+                  stopping=dict(endTime=4000, writeInterval=250, residualControl=1e-7), domain=dict(x=[XS[0], XS[2]], y=list(YB), z=[0, ZTOP]),
                   geometry=geo, k_inlet_ref=k, eps_inlet_ref=eps)
+    if atlas:
+        del params['turbine']
+        alpha = 110. - from_deg
+        params['turntable'] = dict(centre_xy=list(geometry.TURNTABLE_CENTRE), radius_m=geometry.TURNTABLE_RADIUS, from_deg=from_deg,
+                                   alpha_deg=alpha, city_to_run_rotation_deg=-alpha, rotation='counter-clockwise positive, about centre_xy',
+                                   height2m_frame='run frame', **clip)
     (case / 'parameters.json').write_text(json.dumps(params, indent=2) + '\n')
 
     put('system/blockMeshDict', 'dictionary', 'blockMeshDict', f'''
@@ -130,18 +193,22 @@ boundary (
 );
 mergePatchPairs ();
 ''')
+    # level-1 box: the 110 deg station region, or (atlas) the whole disc, since the rotated planning region can sit anywhere in it
+    BOX = ('3450 500 -1', '5250 2300 90') if atlas else ('3450 600 -1', '5300 1950 90')
+    turb_geom = '' if atlas else 'turbine {type searchableBox; min (3560 1320 -1); max (3900 1400 80);}\n'
+    turb_region = '' if atlas else ' turbine {mode inside; levels ((1e15 2));}'
     put('system/snappyHexMeshDict', 'dictionary', 'snappyHexMeshDict', f'''
 castellatedMesh true; snap true; addLayers false;
 geometry {{
  city.stl {{type triSurfaceMesh; name city;}}
- box {{type searchableBox; min (3450 600 -1); max (5300 1950 90);}}
-}}
+ box {{type searchableBox; min ({BOX[0]}); max ({BOX[1]});}}
+ {turb_geom}}}
 castellatedMeshControls
 {{
- maxLocalCells 4000000; maxGlobalCells 6000000; minRefinementCells 0;
+ maxLocalCells 20000000; maxGlobalCells 20000000; minRefinementCells 0;
  nCellsBetweenLevels 2; maxLoadUnbalance 0.2; features ();
  refinementSurfaces {{city {{level (2 2); patchInfo {{type wall;}}}}}} resolveFeatureAngle 30;
- refinementRegions {{box {{mode inside; levels ((1e15 1));}}}}
+ refinementRegions {{box {{mode inside; levels ((1e15 1));}}{turb_region}}}
  locationInMesh (3400 1000 200); allowFreeStandingZoneFaces true;
 }}
 snapControls {{nSmoothPatch 3; tolerance 2; nSolveIter 30; nRelaxIter 5; nFeatureSnapIter 10;
@@ -149,7 +216,7 @@ snapControls {{nSmoothPatch 3; tolerance 2; nSolveIter 30; nRelaxIter 5; nFeatur
 addLayersControls {{relativeSizes true; layers {{}} expansionRatio 1.2; finalLayerThickness .3; minThickness .1;
  nGrow 0; featureAngle 60; nRelaxIter 5; nSmoothSurfaceNormals 1; nSmoothNormals 3; nSmoothThickness 10;
  maxFaceThicknessRatio .5; maxThicknessToMedialRatio .3; minMedianAxisAngle 90; nBufferCellsNoExtrude 0; nLayerIter 50;}}
-meshQualityControls {{maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewness 4;
+meshQualityControls {{maxNonOrtho 65; maxBoundarySkewness 4; maxInternalSkewness 4;
  maxConcave 80; minVol 1e-13; minTetQuality 1e-15; minArea -1; minTwist .02;
  minDeterminant .001; minFaceWeight .02; minVolRatio .01; minTriangleTwist -1;
  nSmoothScale 4; errorReduction .75;}}
@@ -159,8 +226,10 @@ writeFlags (); mergeTolerance 1e-6;
         'transportModel Newtonian;\nnu [0 2 -1 0 0 0 0] 1.5e-5;')
     put('constant/turbulenceProperties', 'dictionary', 'turbulenceProperties',
         'simulationType RAS;\nRAS {RASModel realizableKE; turbulence on; printCoeffs on;}')
+    # Inlet faces below the displacement height would take the log of a negative number (finest mesh only).
+    # There d becomes the face height, so the profile gives zero wind; faces above d keep the fitted profile.
     abl = (f'flowDir (1 0 0); zDir (0 0 1); Uref {UREF}; Zref {ZREF}; z0 uniform {Z0}; '
-           f'zGround uniform 0; d uniform {d:.6g};')
+           f'zGround uniform 0; d {{type expression; expression #{{ min({d:.6g}, pos().z()) #}};}}')
     walls = lambda extra: f'upstream {{{extra[0]}}} ground {{{extra[1]}}} city {{{extra[2]}}}'
     slip = 'sides {type slip;} top {type slip;}'
     zg = 'zeroGradient'
@@ -200,13 +269,14 @@ interpolationSchemes {default linear;}
 snGradSchemes {default corrected;}
 wallDist {method meshWave;}
 ''')
+    # residualControl 1e-7 is effectively off: on the finest mesh the 1e-4 stop fired at 453 iterations while the stations still moved 0.0067 U_ref.
     put('system/fvSolution', 'dictionary', 'fvSolution', '''
 solvers {
  p {solver GAMG; tolerance 1e-7; relTol .05; smoother GaussSeidel;}
  "(U|k|epsilon)" {solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol .1;}
 }
 SIMPLE {nNonOrthogonalCorrectors 1; consistent yes;
- residualControl {p 1e-4; U 1e-4; "(k|epsilon)" 1e-4;}}
+ residualControl {p 1e-7; U 1e-7; "(k|epsilon)" 1e-7;}}   // effectively off: always run the full endTime, judge convergence at the sampled points
 relaxationFactors {equations {U .9; ".*" .9;}}
 ''')
     put('system/decomposeParDict', 'dictionary', 'decomposeParDict',
@@ -222,16 +292,22 @@ relaxationFactors {equations {U .9; ".*" .9;}}
     for h in (25., 50.):
         pts.append(f'(3400 {st["INFLOW"][0][2]:.4f} {h + QUAY:.4f})')
         index.append(dict(station='INFLOW_PROXY', h=h, x=3400., y=st['INFLOW'][0][2], z=h + QUAY))
-    (case / 'stations.json').write_text(json.dumps(index) + '\n')
-    put('system/sampleStations', 'dictionary', 'sampleStations', '''
+    if not atlas:                                    # station sampling is only defined for the 110 deg wind-tunnel case
+        (case / 'stations.json').write_text(json.dumps(index) + '\n')
+        put('system/sampleStations', 'dictionary', 'sampleStations', '''
 type sets; libs (sampling); interpolationScheme cellPoint; setFormat raw; fields (U k);
 sets {stations {type cloud; axis xyz; points (
 ''' + '\n'.join(pts) + ');}}')
     probes = [f'({r[0][1]:.2f} {r[0][2]:.2f} {r[0][0] + QUAY + 20:.2f})'
               for s, r in st.items() if s in ('FG1_05', 'FG1_15', 'FG1_20', 'INFLOW')]
+    if atlas:                                        # probes around the turntable centre, 100 m up
+        cx, cy = geometry.TURNTABLE_CENTRE
+        probes = [f'({cx + dx:.2f} {cy:.2f} 100.00)' for dx in (-400., 0., 400.)]
+    if atlas:
+        put('system/sampleProbes', 'dictionary', 'sampleProbes', probe_dict(h2))
     put('system/controlDict', 'dictionary', 'controlDict', f'''
 application simpleFoam; startFrom startTime; startTime 0; stopAt endTime;
-endTime 2000; deltaT 1; writeControl timeStep; writeInterval 500;
+endTime 4000; deltaT 1; writeControl timeStep; writeInterval 250;
 purgeWrite 2; writeFormat binary; writePrecision 8; timeFormat general; timePrecision 8;
 runTimeModifiable true;
 functions
@@ -252,4 +328,8 @@ functions
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--name', required=True)
-    main(p.parse_args().name)
+    p.add_argument('--from-deg', type=float, default=None,
+                   help='atlas run: wind direction in deg (compass, from); keeps only the turntable disc, rotated so the wind blows along +x')
+    p.add_argument('--base', type=float, default=BASE, help='blockMesh base cell size in m (refinement levels unchanged)')
+    a = p.parse_args()
+    main(a.name, a.base, a.from_deg)

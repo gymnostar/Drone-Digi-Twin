@@ -1,0 +1,266 @@
+{
+  "station": {
+    "id": "01975",
+    "name": "Hamburg-Fuhlsbuettel",
+    "lat": 53.63,
+    "lon": 9.99,
+    "anemometer_height_m": 10
+  },
+  "period": "2006-01-01 to 2025-12-31",
+  "hours_in_period": 174717,
+  "hours_missing": 148,
+  "hours_valid_speed": 174569,
+  "hours_calm_or_no_direction": 133,
+  "hours_with_direction": 174436,
+  "sector_definition": "12 sectors, 30 deg wide, centred on 0, 30, ..., 330 (direction wind blows FROM, compass degrees); frequencies are shares of hours with a direction",
+  "sectors": [
+    {
+      "centre_deg": 0,
+      "hours": 4118,
+      "frequency": 0.023607512210782177,
+      "U10_mean": 2.2383195726080625,
+      "U10_q25": 1.1,
+      "U10_q50": 2.0,
+      "U10_q75": 3.1,
+      "Uref_mean": 3.1987681143765325,
+      "Uref_q25": 1.5720029297310323,
+      "Uref_q50": 2.858187144965513,
+      "Uref_q75": 4.4301900746965455
+    },
+    {
+      "centre_deg": 30,
+      "hours": 6333,
+      "frequency": 0.03630557912357541,
+      "U10_mean": 2.7056055581872727,
+      "U10_q25": 1.5,
+      "U10_q50": 2.6,
+      "U10_q75": 3.6,
+      "Uref_mean": 3.866563512879052,
+      "Uref_q25": 2.143640358724135,
+      "Uref_q50": 3.715643288455167,
+      "Uref_q75": 5.144736860937924
+    },
+    {
+      "centre_deg": 60,
+      "hours": 15739,
+      "frequency": 0.09022793460065583,
+      "U10_mean": 3.4084694072050326,
+      "U10_q25": 1.9,
+      "U10_q50": 3.2,
+      "U10_q75": 4.6,
+      "Uref_mean": 4.871021721840823,
+      "Uref_q25": 2.715277787717237,
+      "Uref_q50": 4.573099431944821,
+      "Uref_q75": 6.573830433420679
+    },
+    {
+      "centre_deg": 90,
+      "hours": 12345,
+      "frequency": 0.07077094177807333,
+      "U10_mean": 3.7216524908869992,
+      "U10_q25": 2.3,
+      "U10_q50": 3.5,
+      "U10_q75": 4.9,
+      "Uref_mean": 5.318589653741051,
+      "Uref_q25": 3.2869152167103395,
+      "Uref_q50": 5.001827503689648,
+      "Uref_q75": 7.002558505165507
+    },
+    {
+      "centre_deg": 120,
+      "hours": 11931,
+      "frequency": 0.06839757848150611,
+      "U10_mean": 4.083823652669516,
+      "U10_q25": 2.8,
+      "U10_q50": 3.9,
+      "U10_q75": 5.2,
+      "Uref_mean": 5.836166133183059,
+      "Uref_q25": 4.001462002951718,
+      "Uref_q50": 5.57346493268275,
+      "Uref_q75": 7.431286576910334
+    },
+    {
+      "centre_deg": 150,
+      "hours": 14420,
+      "frequency": 0.08266642206883901,
+      "U10_mean": 3.9463661581137313,
+      "U10_q25": 2.7,
+      "U10_q50": 3.8,
+      "U10_q75": 5.0,
+      "Uref_mean": 5.639726511223802,
+      "Uref_q25": 3.8585526457034427,
+      "Uref_q50": 5.430555575434474,
+      "Uref_q75": 7.145467862413782
+    },
+    {
+      "centre_deg": 180,
+      "hours": 8031,
+      "frequency": 0.046039808296452565,
+      "U10_mean": 4.1811978582990905,
+      "U10_q25": 2.7,
+      "U10_q50": 4.0,
+      "U10_q75": 5.5,
+      "Uref_mean": 5.975322984573897,
+      "Uref_q25": 3.8585526457034427,
+      "Uref_q50": 5.716374289931026,
+      "Uref_q75": 7.86001464865516
+    },
+    {
+      "centre_deg": 210,
+      "hours": 20135,
+      "frequency": 0.1154291545323213,
+      "U10_mean": 4.952585050906382,
+      "U10_q25": 3.1,
+      "U10_q50": 4.9,
+      "U10_q75": 6.6,
+      "Uref_mean": 7.077707463424496,
+      "Uref_q25": 4.4301900746965455,
+      "Uref_q50": 7.002558505165507,
+      "Uref_q75": 9.432017578386192
+    },
+    {
+      "centre_deg": 240,
+      "hours": 29023,
+      "frequency": 0.16638193950789976,
+      "U10_mean": 4.480360403817662,
+      "U10_q25": 2.9,
+      "U10_q50": 4.3,
+      "U10_q75": 5.8,
+      "Uref_mean": 6.402854255502068,
+      "Uref_q25": 4.144371360199994,
+      "Uref_q50": 6.145102361675852,
+      "Uref_q75": 8.288742720399988
+    },
+    {
+      "centre_deg": 270,
+      "hours": 19590,
+      "frequency": 0.11230479946799972,
+      "U10_mean": 4.308672792240939,
+      "U10_q25": 2.8,
+      "U10_q50": 4.0,
+      "U10_q75": 5.6,
+      "Uref_mean": 6.157496593322858,
+      "Uref_q25": 4.001462002951718,
+      "Uref_q50": 5.716374289931026,
+      "Uref_q75": 8.002924005903436
+    },
+    {
+      "centre_deg": 300,
+      "hours": 21354,
+      "frequency": 0.12241739090554701,
+      "U10_mean": 4.446558021916268,
+      "U10_q25": 2.7,
+      "U10_q50": 4.2,
+      "U10_q75": 6.0,
+      "Uref_mean": 6.354547488792179,
+      "Uref_q25": 3.8585526457034427,
+      "Uref_q50": 6.0021930044275775,
+      "Uref_q75": 8.57456143489654
+    },
+    {
+      "centre_deg": 330,
+      "hours": 11417,
+      "frequency": 0.06545093902634777,
+      "U10_mean": 2.5553560479985986,
+      "U10_q25": 1.3,
+      "U10_q50": 2.1,
+      "U10_q75": 3.4,
+      "Uref_mean": 3.6518429035997353,
+      "Uref_q25": 1.8578216442275834,
+      "Uref_q50": 3.0010965022137888,
+      "Uref_q75": 4.858918146441372
+    }
+  ],
+  "overall_speed": {
+    "U10_mean": 4.029662769449329,
+    "U10_percentiles": {
+      "5": 1.0,
+      "25": 2.4,
+      "50": 3.8,
+      "75": 5.4,
+      "95": 7.9,
+      "99": 9.9
+    },
+    "histogram_bin_1ms_counts": [
+      8253,
+      21716,
+      30407,
+      32423,
+      27924,
+      21883,
+      14860,
+      8642,
+      4654,
+      2208,
+      1000,
+      381,
+      122,
+      53,
+      25,
+      11,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "height_conversion": {
+    "formula": "U_ref = U10 * (54.75 / 10) ** 0.21",
+    "factor": 1.4290935724827565,
+    "caveat": "Approximation: power law with the exponent of the measured approach flow, neutral stratification, open-terrain station vs. city inflow fit; use as an order-of-magnitude scaling, not as a site measurement."
+  },
+  "recommendation": {
+    "from_deg": [
+      0,
+      30,
+      60,
+      90,
+      120,
+      150,
+      180,
+      210,
+      240,
+      270,
+      300,
+      330
+    ],
+    "rule": "8 most frequent sectors, or all 12 if the other 4 hold more than 15% of the hours",
+    "share_of_hours_of_least_frequent_4": 0.17140383865715791,
+    "share_covered": 1.0,
+    "Uref_levels_m_s": {
+      "p25": 3.5,
+      "p50": 5.5,
+      "p75": 7.5
+    },
+    "Uref_level_detail": {
+      "p25": {
+        "U10": 2.4,
+        "Uref_exact": 3.4298245739586153,
+        "Uref_rounded": 3.5
+      },
+      "p50": {
+        "U10": 3.8,
+        "Uref_exact": 5.430555575434474,
+        "Uref_rounded": 5.5
+      },
+      "p75": {
+        "U10": 5.4,
+        "Uref_exact": 7.717105291406885,
+        "Uref_rounded": 7.5
+      }
+    },
+    "note": "U_ref levels are the 25th/50th/75th percentile of all valid hours (not per sector), rounded to 0.5 m/s"
+  },
+  "licence": {
+    "provider": "Deutscher Wetterdienst (DWD) open data",
+    "licence": "CC BY 4.0 (DWD Open Data, GeoNutzV)",
+    "source_url": "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/wind/historical/stundenwerte_FF_01975_19500101_20251231_hist.zip",
+    "data_directory": "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/wind/historical/",
+    "product": "Hourly station observations of wind speed and direction for Germany, historical"
+  }
+}

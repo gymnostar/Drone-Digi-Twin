@@ -2,7 +2,7 @@
 
 Usage: python scripts/run.py mesh|solve|sample --name <run>
 (stages: mesh = surfaceCheck+blockMesh+snappyHexMesh+checkMesh; solve = 8-rank simpleFoam
-+ reconstruct; sample = station sampling on the latest time.)
++ reconstruct; sample = station sampling on the last two written times.)
 """
 import argparse
 import json
@@ -15,15 +15,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = 'sha256:7df8c49ff2f966deb0d8afba54a5deb19befc93ea4346e974f0f13869572c289'
 DOCKER = '/usr/local/bin/docker'
-CPUS, MEM = 8, '10g'
+CPUS, MEM = 8, '10g'        # defaults; override with --cpus/--memory (solve always uses 8 ranks, as decomposeParDict)
 STAGES = {
     'mesh': ('surfaceCheck constant/triSurface/city.stl > log.surfaceCheck 2>&1; '
              'grep -Fq "Surface is closed" log.surfaceCheck && blockMesh > log.blockMesh 2>&1 && '
              'snappyHexMesh -overwrite > log.snappyHexMesh 2>&1 && checkMesh > log.checkMesh 2>&1 && '
              'grep -Fq "Mesh OK." log.checkMesh', 3600),
-    'solve': (f'decomposePar -force > log.decomposePar 2>&1 && mpirun --allow-run-as-root -np {CPUS} simpleFoam -parallel '
-              '> log.simpleFoam 2>&1 && reconstructPar -latestTime > log.reconstructPar 2>&1', 4800),
-    'sample': ('postProcess -func sampleStations -latestTime > log.sampleStations 2>&1', 900),
+    'solve': ('decomposePar -force > log.decomposePar 2>&1 && mpirun --allow-run-as-root -np 8 simpleFoam -parallel '
+              '> log.simpleFoam 2>&1 && reconstructPar -time "$(ls -d processor0/[0-9]* | sed "s#.*/##" | sort -g | tail -2 | paste -sd, -)" '
+              '> log.reconstructPar 2>&1', 9000),
+    # the last two written times, so evaluate.py can report the change between them
+    'sample': ('postProcess -func sampleStations -time "$(ls -d [0-9]* | sort -g | tail -2 | paste -sd, -)" > log.sampleStations 2>&1', 900),
 }
 
 
@@ -48,7 +50,7 @@ def summarise(case, stage):
     return out
 
 
-def run(name, stage):
+def run(name, stage, cpus=CPUS, mem=MEM):
     case = ROOT / 'runs' / name
     command, seconds = STAGES[stage]
     cost = case / f'cost.{stage}.json'
@@ -63,11 +65,11 @@ printf 'CGROUP_MEMORY_PEAK_BYTES='; cat /sys/fs/cgroup/memory.peak
 exit "$code"
 '''
     t0 = time.perf_counter()
-    proc = subprocess.run([DOCKER, 'run', '--rm', '--network', 'none', '--cpus', str(CPUS), '--memory', MEM,
+    proc = subprocess.run([DOCKER, 'run', '--rm', '--network', 'none', '--cpus', str(cpus), '--memory', mem,
                            '--entrypoint', '/bin/bash', '-v', f'{case}:/case', IMAGE, '-lc', script],
                           text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     res = dict(stage=stage, elapsed_wall_seconds=time.perf_counter() - t0, returncode=proc.returncode,
-               container_cpu_limit=CPUS, container_memory_limit=MEM, image=IMAGE, host=platform.platform(),
+               container_cpu_limit=cpus, container_memory_limit=mem, image=IMAGE, host=platform.platform(),
                timeout_seconds=seconds)
     for label, key in [('CPU_USEC', 'cpu_usage_usec'), ('MEMORY_PEAK_BYTES', 'peak_cgroup_memory_bytes')]:
         m = re.search(rf'CGROUP_{label}=(\d+)', proc.stdout)
@@ -84,5 +86,7 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('stage', choices=STAGES)
     p.add_argument('--name', required=True)
+    p.add_argument('--cpus', type=int, default=CPUS)
+    p.add_argument('--memory', default=MEM, help='Docker memory limit, e.g. 14g')
     a = p.parse_args()
-    run(a.name, a.stage)
+    run(a.name, a.stage, a.cpus, a.memory)
