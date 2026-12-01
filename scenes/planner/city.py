@@ -650,7 +650,9 @@ def plot_directions(summary, path):
                 continue
             ent = rep['planners'][p][key]
             m = [ent['by_direction'][f'{d:g}'].get('mean', np.nan) for d in dirs]
-            ax.plot(dirs, m, '-o', ms=4, color=COLORS[p], label=f"{p}: climate-weighted {ent['climate_weighted_mean']:.2f} %")
+            cw = ent['climate_weighted_mean']
+            ax.plot(dirs, m, '-o', ms=4, color=COLORS[p],
+                    label=f"{p}: climate-weighted " + ('n/a' if cw is None else f'{cw:.2f} %'))
         ax.axhline(0, color='k', lw=0.8)
         ax.set_xticks(dirs)
         ax.set_xlabel('wind blows from (compass bearing, deg)')
