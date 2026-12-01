@@ -286,8 +286,9 @@ def stats(values, excluded=0):
                 share_worse_than_P1=float(np.mean(v < 0)))
 
 
-def savings(rows, planner, sel):
-    """Energy saving (%) of `planner` vs P1 in the matching cases, both flights feasible."""
+def savings(rows, planner, sel, feasible_only=True):
+    """Energy saving (%) of `planner` vs P1 in the matching cases, both flights feasible (pre-registered); with
+    feasible_only=False infeasible flights are kept with the energy the model computes for them (supplementary)."""
     base = {(r['pair'], r['from_deg'], r['u_ref'], r['drone'], r['drag'], r['lam']): r for r in rows
             if r['planner'] == 'P1'}
     s, excl = [], 0
@@ -295,7 +296,7 @@ def savings(rows, planner, sel):
         if r['planner'] != planner or not sel(r):
             continue
         b = base[(r['pair'], r['from_deg'], r['u_ref'], r['drone'], r['drag'], r['lam'])]
-        if not (r['found'] and b['found'] and r['feasible'] and b['feasible']):
+        if not (r['found'] and b['found'] and ((r['feasible'] and b['feasible']) or not feasible_only)):
             excl += 1
             continue
         s.append(100.0 * (b['energy_J'] - r['energy_J']) / b['energy_J'])
@@ -320,11 +321,15 @@ def summarise(protocol, rows, timing):
                u_ref_m_s=us, n_pairs=len(G['pairs']), n_rows=len(rows),
                excluded_from_energy='take-off and landing vertical legs between each site and its endpoint node')
     s, ex = savings(rows, 'P5', head)
-    out['headline'] = dict(definition=protocol['metrics']['headline'], P5_vs_P1=stats(s, ex))
+    out['headline'] = dict(definition=protocol['metrics']['headline'], P5_vs_P1=stats(s, ex),
+                           supplementary_including_infeasible=stats(*savings(rows, 'P5', head, False)),
+                           supplementary_note='not pre-registered: same cases, infeasible flights kept with their '
+                                              'computed energy')
     ladder = {}
     for p in PLANNERS:
         s, ex = savings(rows, p, head)
-        ent = dict(all_u_ref=stats(s, ex),
+        ent = dict(all_u_ref=stats(s, ex), all_u_ref_including_infeasible=stats(*savings(rows, p, head, False)),
+                   n_infeasible=sum(r['found'] and not r['feasible'] for r in rows if r['planner'] == p and head(r)),
                    mean_energy_kJ=(mean_of(p, 'energy_J', head) or 0) / 1e3, mean_time_s=mean_of(p, 'time_s', head),
                    mean_length_m=mean_of(p, 'length_m', head), mean_ground_speed=mean_of(p, 'mean_speed', head))
         for u in us:
