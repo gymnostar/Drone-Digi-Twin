@@ -15,9 +15,9 @@
 \newcommand{\hl}[1]{\textcolor{blue!70!black}{\textbf{#1}}}
 
 \title{Weekly report SwarmLink}
-\subtitle{Wind track, DLR campus: from the CFD wind map to a wind-aware trajectory}
-\author{Henry Delacroix}
-\date{1 December 2026}
+\subtitle{Does the wind map change the drone's path, and save energy?}
+\author{}
+\date{}
 
 \begin{document}
 
@@ -26,24 +26,19 @@
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Goal this week}
+\begin{frame}{This week}
 \Large
-Show that the \hl{wind map changes the trajectory}\\[4pt]
-and that the new trajectory \hl{uses less energy}.
+Does the \hl{wind map change the trajectory},\\[4pt]
+and does it \hl{save energy}?
 
 \vspace{1.2em}
-\small
+\normalsize
 \begin{tabular}{@{}ll@{}}
-\toprule
-Step & Status \\
-\midrule
-1 \; Literature and theory & done \\
-2 \; CFD: mesh study, 12-direction wind atlas & done \\
-3 \; Wind along a path $\rightarrow$ Bézier curve $W(t)$ & \hl{done this week} \\
-4 \; Drag model & \hl{done this week} (simulated flights) \\
-5 \; Trajectory planner: min snap vs.\ snap + thrust & \hl{done this week} \\
-6 \; Evaluation and final report & metrics done, report to write \\
-\bottomrule
+1--2 \; theory, CFD, wind atlas & done before \\
+3 \; wind along a path & \hl{done} \\
+4 \; drag model & \hl{done} (simulated) \\
+5 \; planner & \hl{done} \\
+6 \; evaluation, report & mostly \\
 \end{tabular}
 \end{frame}
 
@@ -57,147 +52,101 @@ Step & Status \\
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Step 3: wind along a path as a Bézier curve $W(t)$}
+\begin{frame}{Step 3: the wind along a path, as one smooth curve}
 \begin{columns}[c]
-\begin{column}{0.62\textwidth}
+\begin{column}{0.64\textwidth}
 \includegraphics[width=\textwidth]{wind-fit-time-series.png}
 \end{column}
-\begin{column}{0.36\textwidth}
-\small
-\begin{enumerate}
-\item Sample the atlas along the path $B(t)$.
-\item Fit a piecewise Bézier curve by least squares, continuous across segments.
-\end{enumerate}
-\medskip
-Degree \RegDeg, \RegSeg{} segments:\\
-error \hl{\RegRmse\,m/s} (\RegPct\,\% of the mean wind).
+\begin{column}{0.34\textwidth}
+Ask the atlas for the wind along the path, fit a smooth curve $W(t)$.
 
 \medskip
-Why: the planner needs a \emph{smooth} wind signal (differential flatness), and $W(t)$ is linear in its control points.
+Error \hl{\RegRmse\,m/s}.
 \end{column}
 \end{columns}
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Step 5: the planner (Huang et al.\ 2024)}
-\small
+\begin{frame}{Step 5: the planner}
 \begin{columns}[T]
 \begin{column}{0.5\textwidth}
-\textbf{Trajectory} = \NSeg{} Bézier segments, degree 7.
+\textbf{The path:} \NSeg{} smooth Bézier pieces
 \begin{itemize}
-\item \textbf{Safe:} the control points of each segment stay in an obstacle-free box $\Rightarrow$ the curve does too (convex hull).
-\item \textbf{Smooth:} $C^4$ across segments.
-\item \textbf{Hover} at start and end.
+\item each piece stays in a safe box
+\item starts and ends hovering
 \end{itemize}
-\textbf{Cost}
-\[
-J = k_S\!\int\!\|B^{(4)}\|^2 + k_W\!\int\!\|m\ddot B + K\dot B + mg\,e_3 - K\,W\|^2
-\]
-snap \;+\; thrust$^2$ with linear drag $K$.
+\medskip
+\textbf{What it minimises:}\\
+smoothness (snap) \;+\; rotor effort in the wind (thrust$^2$)
 \end{column}
 \begin{column}{0.48\textwidth}
-\textbf{Solver loop}
-\begin{enumerate}
-\item fit $W(t)$ along the current path (step 3)
-\item solve a QP for the control points
-\item repeat until the path stops moving
-\end{enumerate}
-\medskip
-\textbf{Paper:} the wind is frozen \emph{in time} inside the QP $\Rightarrow$ it can't see that calmer air is next to the path.
-
-\textbf{Ours (SQP):} also uses the wind \emph{gradient} from the CFD grid, and only accepts steps that lower the true cost.
+\textbf{Paper's loop:} looks at the wind along the old path only.
 
 \medskip
-\PaperTime\,s vs.\ \SqpTime\,s per plan.
+\textbf{Ours (SQP):} also knows where the calmer air is next to the path, so it can move there.
 \end{column}
 \end{columns}
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Result: the wind map changes the trajectory}
+\begin{frame}{The wind map changes the path}
 \centering
-\includegraphics[width=0.9\textwidth]{trajectories.png}
+\includegraphics[width=0.92\textwidth]{trajectories.png}
 
-\small
-NE$\rightarrow$SW across the campus, wind from 240$^\circ$ at 8\,m/s (headwind). Same corridor, same flight time (\FlightT\,s).\\
-The wind-aware path moves sideways and down into the buildings' \hl{sheltered wake}.
+Into the wind: the path moves into the \hl{sheltered air} behind the buildings.
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Result: energy}
+\begin{frame}{Energy}
 \centering
-\begin{tabular}{@{}lrr@{}}
+\begin{tabular}{@{}lr@{}}
 \toprule
-Planner (all scored in the true CFD wind) & Energy [J] & vs.\ min snap \\
+Planner & vs.\ min snap \\
 \midrule
-Minimum snap (wind-blind) & \EMin & --- \\
-Snap + thrust, \textbf{no wind} ($W=0$) & \ENo & $-$\SavNo\,\% \\
-Snap + thrust, CFD wind, paper algorithm & \EPaper & $-$\SavPaper\,\% \\
-Snap + thrust, CFD wind, \textbf{SQP (ours)} & \hl{\ESqp} & \hl{$-$\SavTot\,\%} \\
+Min snap (wind-blind) & --- \\
+Snap + thrust, no wind & $-$\SavNo\,\% \\
+Snap + thrust, paper's loop & $-$\SavPaper\,\% \\
+Snap + thrust, \textbf{SQP} & \hl{$-$\SavTot\,\%} \\
 \bottomrule
 \end{tabular}
 
+\vspace{1.2em}
+\Large
+\SavNo\,\% smoother flying \;+\; \hl{\SavMap\,\% the wind map}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Why compare against ``no wind''?}
+\Large
+A wind that's the same everywhere\\ can't change the best path.
+
 \vspace{1em}
-\begin{columns}[T]
-\begin{column}{0.48\textwidth}\small
-\textbf{Two effects mixed together:}
-\begin{itemize}
-\item smoother speed profile: \SavNo\,\% (\emph{needs no wind at all})
-\item \hl{the CFD map itself: \SavMap\,\%}
-\end{itemize}
-\end{column}
-\begin{column}{0.48\textwidth}\small
-\textbf{The paper's algorithm $\approx$ the no-wind planner:}\\
-freezing the wind in time throws away where the calm air is.
-\end{column}
-\end{columns}
+Only the \hl{differences between places} can,\\ and that's what the CFD gives.
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Why ``no wind'' is the right baseline}
-\small
-With linear drag and a fixed flight time, a \textbf{uniform} wind $W$ enters the cost only through
-\[
-\int K\,\dot B\cdot W\,dt \;=\; K\,W\cdot(r_\text{goal}-r_\text{start}) \;=\; \text{constant}.
-\]
-\begin{itemize}
-\item[$\Rightarrow$] A uniform wind changes the energy you \emph{pay}, never the \emph{best path}
-(checked numerically: the uniform-wind and no-wind plans are identical to $10^{-8}$\,m).
-\item[$\Rightarrow$] Only the \hl{spatial structure} of the wind can move the trajectory, and that is exactly what the CFD adds.
-\item[$\Rightarrow$] \textbf{Value of the map} = energy saved over the same planner with $W=0$.
-\end{itemize}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Robustness check: which number can I defend?}
+\begin{frame}{Which number holds up?}
 \centering
-\includegraphics[width=0.78\textwidth]{robustness.png}
+\includegraphics[width=0.8\textwidth]{robustness.png}
 
-\small
-Total saving vs.\ min snap: \RobTotMin--\RobTotMax\,\%, \textbf{depends on setup} (how hard min snap brakes).\\
-Share due to the CFD map: \hl{\RobMapMin--\RobMapMax\,\% (mean \RobMapMean\,\%), stable}.\\
-Also verified: clearance $\geq$\,\ClrMin\,m, hover and $C^4$ exact, two power models agree.
+Total saving: \RobTotMin--\RobTotMax\,\%, depends on setup.\quad
+Wind map: \hl{\RobMapMin--\RobMapMax\,\%, stable}.
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{The map helps more at higher drag and wind speed (paper's trend)}
+\begin{frame}{More drag, more wind $\Rightarrow$ the map matters more}
 \centering
 \includegraphics[width=0.92\textwidth]{drag-speed-grid.png}
 
-\small
-Right: share due to the CFD map, from \GridMapMin\,\% (light drone, light wind) to \hl{\GridMapMax\,\%} (8$\times$ drag, 12\,m/s).
+Up to \hl{\GridMapMax\,\%}, the paper's trend.
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Step 4: drag model}
+\begin{frame}{Step 4: drag}
 \centering
 \includegraphics[width=0.95\textwidth]{drag-calibration.png}
 
-\small
-Simulated still-air flights, regress the drag force on airspeed (paper's method).
-Slow flights ($\leq$\,2\,m/s): linear and quadratic fit equally well $\rightarrow$ why the paper chose linear.\\
-But the linear $K$ depends on the speed range: \KSlow{} $\rightarrow$ \KMid{} $\rightarrow$ \KCruise\,N\,s/m at cruise.
-The planner uses the cruise value.
+Slow flights make drag look smaller than it is at cruise speed.
 \end{frame}
 
 % -----------------------------------------------------------------------------
@@ -207,61 +156,46 @@ The planner uses the cruise value.
 \includegraphics[width=\textwidth]{proxy.png}
 \end{column}
 \begin{column}{0.48\textwidth}
-\small
-\textbf{Thrust$^2$ is not energy.} It says low airspeed is always cheap. A real rotor near hover loses translational lift and needs \emph{more} power.
+\textbf{Thrust$^2$ isn't real energy.}
 \begin{itemize}
-\item Tailwind: wind-aware plan uses up to \hl{\TailWorst\,\% more} energy.
-\item Free flight time: the planner rushes (\FlightT\,s $\rightarrow$ \TFree\,s), \hl{+\EFree\,\%} energy.
+\item tailwind: up to \hl{\TailWorst\,\% worse}
+\item free flight time: it rushes, \hl{+\EFree\,\%}
 \end{itemize}
-\textbf{Fix:} put the real power model in the cost (still smooth, same solver).
-
 \medskip
-\textbf{Other limits:} steady wind, no gusts or turbulence, one route, simulated drag.
+Fix: put the real power model in the cost.
 \end{column}
 \end{columns}
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Wind turbine: plan}
-\small
-\textbf{So far: no turbine.} The brief (building $\rightarrow$ street canyon) doesn't need one, and the whole pipeline reads only ``wind at a point''.
+\begin{frame}{Wind turbine?}
+\Large
+No turbine for now.
 
-\medskip
-\textbf{Adding one later = re-running the CFD, no code changes.}
-
-\medskip
-\textbf{Does it matter?} It depends on where the turbine is: its wake has 30--50\,\% less wind for $\sim$10--15 rotor diameters, plus turbulence.
-
-\medskip
-\textbf{Proposal:} one pilot case (240$^\circ$, $\sim$45\,min) with the turbine.
-\begin{itemize}
-\item Compare with the no-turbine field in the flight altitude band and re-run the planner.
-\item $<$\,5\,\% change where drones fly $\Rightarrow$ keep the atlas; otherwise redo all 12 directions ($\sim$1 day).
-\end{itemize}
+\vspace{0.8em}
+\normalsize
+Adding one later = re-run the CFD, no code change.\\
+One pilot run first to see if it matters.
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Next steps and questions}
-\small
+\begin{frame}{Next, and questions}
 \begin{columns}[T]
-\begin{column}{0.6\textwidth}
-\textbf{Next}\\[3pt]
-\footnotesize
-\begin{tabular}{@{}rlr@{}}
-1 & Many routes $\times$ wind climate & 3--4\,h \\
-2 & Real power model as the cost (fixes tailwind) & 4--6\,h \\
-3 & Fairer min-snap baseline & 2\,h \\
-4 & Turbine pilot run & $\tfrac12$\,day \\
-5 & Street canyon scene & 1--2\,days \\
-6 & Final report (step 6) & 1\,day \\
-\end{tabular}
+\begin{column}{0.5\textwidth}
+\textbf{Next}
+\begin{enumerate}
+\item many routes, all wind directions
+\item real power model as the cost
+\item street canyon
+\item final report
+\end{enumerate}
 \end{column}
-\begin{column}{0.36\textwidth}
+\begin{column}{0.48\textwidth}
 \textbf{Questions}
 \begin{enumerate}
-\item Report the saving vs.\ min snap (as the paper) or vs.\ the no-wind planner?
-\item Next: street canyon or the power-model cost?
-\item Turbine: my scope or Fausto's?
+\item Compare vs.\ min snap or vs.\ no wind?
+\item Street canyon or power model first?
+\item Turbine: me or Fausto?
 \end{enumerate}
 \end{column}
 \end{columns}
