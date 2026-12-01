@@ -69,6 +69,7 @@ class AtlasRotationTest(unittest.TestCase):
         self.assertTrue(m[0, 0, 0] and not m[0, 0, 1])
 
 
+@unittest.skipUnless(geometry.STATIC.exists(), 'PALM static driver not extracted (see scripts/prepare.py)')
 class AtlasDomainTest(unittest.TestCase):
     def test_no_solids_clipped_for_any_direction(self):
         for theta in range(0, 360, 30):
