@@ -38,7 +38,7 @@ num = {
     "FlightT": f'{S["scenario"]["flight_time_s"]:.0f}', "NSeg": S["scenario"]["segments"],
     "EMin": f'{e["min-snap"]:,.0f}'.replace(",", "\\,"), "ENo": f'{e["thrust, no wind"]:,.0f}'.replace(",", "\\,"),
     "EPaper": f'{e["paper BCD"]:,.0f}'.replace(",", "\\,"), "ESqp": f'{e["SQP (ours)"]:,.0f}'.replace(",", "\\,"),
-    "SavTot": f'{round(pct(e["SQP (ours)"], e["min-snap"]) + 1e-9, 1):.1f}', "SavNo": f'{pct(e["thrust, no wind"], e["min-snap"]):.1f}',
+    "SavTot": f'{pct(e["SQP (ours)"], e["min-snap"]):.1f}', "SavNo": f'{pct(e["thrust, no wind"], e["min-snap"]):.1f}',
     "SavPaper": f'{pct(e["paper BCD"], e["min-snap"]):.1f}', "SavMap": f'{pct(e["SQP (ours)"], e["thrust, no wind"]):.1f}',
     "RobTotMin": f'{min(r["total_pct"] for r in rob):.1f}', "RobTotMax": f'{max(r["total_pct"] for r in rob):.1f}',
     "RobMapMin": f'{min(r["map_share_pct"] for r in rob):.1f}', "RobMapMax": f'{max(r["map_share_pct"] for r in rob):.1f}',
