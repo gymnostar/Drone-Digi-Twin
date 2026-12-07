@@ -112,4 +112,16 @@ Henry contributed the `DLR/` folder:
 - [DLR/README.md](DLR/README.md): what was done, how to run it, assumptions and open points.
 - [DLR/windCase/](DLR/windCase/): OpenFOAM v2306 case for the DLR Oberpfaffenhofen scene (no turbine yet). Run `Allrun.noturbine`.
 - [DLR/wind-data/](DLR/wind-data/README.md): 2016–2025 wind reports from the EDMO airfield, plus the DLR weather station as a validation candidate.
+- [DLR/atlas/](DLR/atlas/README.md): 12-direction wind atlas with a lookup for any direction and speed.
+- [DLR/planner/](DLR/planner/PLANNER.md): drone energy and battery model, graph planner and the RL prototype environment.
+- [DLR/trajectory/](DLR/trajectory/README.md) and [DLR/wind_regression/](DLR/wind_regression/README.md): wind-aware Bezier trajectory planner and the wind-along-path fit.
 - For the 3D view, run the case, then use `DLR/Open Wind View.command` on macOS with ParaView 6.2.
+
+## Wind on the RF tiles
+
+The current direction: wind on the radio group's 128 m city tiles, a network that predicts it, and a mission planner that uses both wind and radio maps.
+
+- [windtiles/README.md](windtiles/README.md): how the tiles are rebuilt, simulated, turned into a dataset and used to train the wind network; `windtiles/api.py` is the interface for the planner.
+- [windtiles/DECISIONS.md](windtiles/DECISIONS.md): every choice with its evidence.
+- [rl/](rl/headroom.py): first coverage probe for the mission planner.
+- The tiles, wind data and trained models are generated and not tracked (`windtiles/data/`).

@@ -14,7 +14,7 @@ The wind view is a horizontal slice, which only affects how the result is shown:
 | `Open Wind View.command` | Double-click on macOS to open that view in ParaView 6.2. |
 | `wind-data/` | 2016–2025 wind reports from the EDMO airfield (IEM archive), with fetch and summary scripts. See its README. |
 | `results/` | Saved pictures. |
-| `meshStudy/` | Mesh-independence study (4/2/1 m meshes, report, slides). |
+| `meshStudy/` | Mesh-independence study (4/2/1 m meshes, scripts and report). |
 | `atlas/` | **Wind atlas**: 12 wind directions on the mesh-study mesh, resampled to a 5 m grid; lookup for any direction and speed (`wind_atlas.py`) and its validation. See [atlas/README.md](atlas/README.md). |
 | `planner/` | **Drone energy and battery model, wind-aware path planner, RL environment**. See [PLANNER.md](planner/PLANNER.md), [ENERGY_MODEL.md](planner/ENERGY_MODEL.md), [RL_ENV.md](planner/RL_ENV.md). |
 | `wind_regression/` | **Wind along a path**: constrained piecewise Bezier regression of atlas samples, degree/segment error study, figures and browser report. |
