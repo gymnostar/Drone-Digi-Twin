@@ -88,7 +88,7 @@ def sweep():
     b16 = [r for r in sk if r['tag'].startswith('dev_b16')][0]
     N.update(Test=f"{b16['test']:.3f}", Ood=f"{b16['ood']:.3f}", Base=f"{base['test']:.2f}", BaseOod=f"{base['ood']:.2f}",
              NsTest=f"{ns['test']:.3f}", NsWorse=f"{100 * (ns['test'] / b16['test'] - 1):.0f}",
-             Ntrain=str(b16['samples']['train']), Ntest=str(b16['samples']['test']), Nood=str(b16['samples']['ood']),
+             Ntrain=str(b16['samples']['train']), Nval=str(b16['samples']['val']), Ntest=str(b16['samples']['test']), Nood=str(b16['samples']['ood']),
              Nall=str(sum(b16['samples'].values())), TestMs=f"{0.7:.1f}")
     fig, ax = plt.subplots(figsize=(6.2, 3.9))
     ax.plot([r['params'] for r in sk], [r['test'] for r in sk], 'o-', label='test maps')
