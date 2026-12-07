@@ -1,0 +1,223 @@
+% Weekly sync 8 Dec 2026 (wind track): wind on the radio team's tiles, mesh study, wind network, does the wind matter.
+% Build: sh windtiles/slides/2026-12-08/build.sh   (numbers.tex and all figures come from windtiles/results + data)
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{default}
+\usecolortheme{dove}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\input{numbers.tex}
+\newcommand{\hl}[1]{\textcolor{blue!70!black}{\textbf{#1}}}
+
+\title{Weekly report SwarmLink: wind}
+\subtitle{Wind on the radio maps, and does it matter?}
+\author{}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Since last week}
+\Large
+Same maps as the radio team $\rightarrow$ \hl{wind on every map}\\[4pt]
+$\rightarrow$ a network that predicts it \hl{from the map alone}.
+
+\vspace{1.2em}
+\normalsize
+\begin{tabular}{@{}ll@{}}
+maps (radio team's generator) & \hl{done}, \Ntiles\ maps \\
+CFD on every map & \hl{done} (development mesh) \\
+mesh study & \hl{done} \\
+wind network + interface for the planner & \hl{done} \\
+does the wind matter? & \hl{measured} \\
+\end{tabular}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{The maps: the radio team's generator}
+\begin{columns}[c]
+\begin{column}{0.42\textwidth}
+\centering
+\includegraphics[height=0.88\textheight]{tiles.png}
+\end{column}
+\begin{column}{0.56\textwidth}
+\begin{itemize}
+\item 128 $\times$ 128 m, 1 m cells
+\item same code, same seed $\Rightarrow$ same maps
+\item train on blocks, grid, downtown
+\item test also on \hl{unseen layouts}: canyon, courtyard, hilly
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{One map: CFD wind at the drone heights}
+\centering
+\includegraphics[width=\textwidth]{example.png}
+
+\small
+Steady RANS ($k$--$\varepsilon$, HafenCity settings), wind from the west, sampled at 15 / 30 / 45 / 60 m like the radio maps.\\
+Other directions: \hl{rotate the map}. Other speeds: the flow \hl{just scales}.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Mesh: how fine?}
+\centering
+\includegraphics[width=0.95\textwidth]{mesh_maps.png}
+
+\small
+6 hardest maps, cells of 4 / 2 / 1 m. Limit set before the results: wind within 5\,\%, flight energy within 0.5\,\%.\\
+At 2 m the \hl{narrow streets close}: \MsWindLo--\MsWindHi\,\% wind, \MsEnLo--\MsEnHi\,\% energy $\Rightarrow$ \hl{1 m needed}.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{The error is below the roofs}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\includegraphics[width=\textwidth]{mesh_planes.png}
+\end{column}
+\begin{column}{0.4\textwidth}
+At 60 m every mesh agrees.
+
+\vspace{0.6em}
+1 m costs \MsMinLo--\MsMinHi\ min per map on a laptop\\ (up to \MsCellsHi\,M cells).
+
+\vspace{0.6em}
+For now: \hl{2 m development set}, all \Ntiles\ maps.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{The network}
+\Large
+map $\rightarrow$ U-Net $\rightarrow$ wind at 4 heights
+
+\vspace{1em}
+\normalsize
+\begin{itemize}
+\item input: only the building heights
+\item map rotated so the wind always comes from the west
+\item mirror the map $\Rightarrow$ a second sample for free
+\item points inside buildings ignored
+\item \Ntrain\ training maps, \Ntest\ test maps, \Nood\ maps of unseen layouts
+\end{itemize}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Error vs size}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\includegraphics[width=\textwidth]{sweep.png}
+\end{column}
+\begin{column}{0.38\textwidth}
+2\,M parameters: \hl{\Test} (test), \hl{\Ood} (unseen layouts)
+
+\vspace{0.4em}
+ignoring the buildings: \Base
+
+\vspace{0.4em}
+without skips: \NsTest\ (+\NsWorse\,\%)
+
+\vspace{0.4em}
+\small 0.07 $\approx$ 0.7 m/s at 10 m/s
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Network vs CFD on an unseen layout}
+\centering
+\includegraphics[width=\textwidth]{prediction.png}
+
+\small
+\PredTile, 15 m, the median case. Wakes and jets are right; the error is at the end of the wakes.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{How much data?}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\includegraphics[width=\textwidth]{datascale.png}
+\end{column}
+\begin{column}{0.4\textwidth}
+20 maps: \DsTwenty \\
+80 maps: \DsEighty
+
+\vspace{0.6em}
+More maps help, \hl{slowly}.\\
+\Ntiles\ maps is enough to be useful.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Does the wind matter?}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\includegraphics[width=\textwidth]{altitude.png}
+\end{column}
+\begin{column}{0.4\textwidth}
+Energy with the CFD wind vs a uniform (forecast) wind.
+
+\vspace{0.6em}
+60 m: \AltSixtyFast\,\% $\Rightarrow$ \hl{a forecast is enough}\\
+15 m, slow: \AltFifteenSlow\,\% (up to \AltFifteenSlowP\,\%)
+
+\vspace{0.6em}
+\small one map crossing: \CrossFast--\CrossSlow\,kJ, so it's \hl{small in absolute terms}
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{But the flight rules push the drone low}
+\begin{itemize}
+\item below 100 m: \hl{no flying over residential buildings} $\Rightarrow$ over the streets (\Street\,\% of a map)
+\item near people: keep distance or fly \hl{slowly}
+\item max 120 m, no fixed distance to buildings (risk-based margins)
+\end{itemize}
+
+\vspace{0.8em}
+$\Rightarrow$ low, slow, in the street canyons: \hl{exactly where the wind is uneven}.
+
+\vspace{0.4em}
+Use the wind map as a \hl{constraint}: legal streets, jets, safety margins. Not as a big battery saver.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{What we expect in the end}
+\begin{itemize}
+\item the planner's result is driven by the \hl{radio side}: finding the emitters fast
+\item wind: $<$\,1\,\% energy high up, a few \% low and slow
+\item wind as a \hl{cost + constraint} for the planner (40 ms per map)
+\end{itemize}
+
+\vspace{0.8em}
+To discuss:
+\begin{itemize}
+\item at which heights will the drones fly?
+\item 1 m data on the cluster: only worth it for low flight
+\item which layer the planner reads (skips or not)
+\end{itemize}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Next}
+\Large
+\begin{enumerate}
+\item one dataset: radio + wind per map
+\item simple planners as baselines (sweep, greedy)
+\item RL environment
+\end{enumerate}
+\end{frame}
+
+\end{document}
