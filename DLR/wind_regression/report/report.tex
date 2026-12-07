@@ -1,0 +1,152 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=17mm,top=16mm,bottom=18mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage[most]{tcolorbox}
+\graphicspath{{../fig/}}
+\input{numbers.tex}
+
+\definecolor{navy}{HTML}{17365D}
+\definecolor{blue}{HTML}{1F67D2}
+\definecolor{orange}{HTML}{D55E00}
+\definecolor{green}{HTML}{087A55}
+\definecolor{soft}{HTML}{F1F5FA}
+\definecolor{rule}{HTML}{D7DEE9}
+\definecolor{muted}{HTML}{5B6576}
+\hypersetup{colorlinks=true,urlcolor=blue,linkcolor=navy}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textcolor{muted}{SWARM-LINK wind track}}
+\rhead{\textcolor{muted}{Step 3 - Wind regression}}
+\cfoot{\textcolor{muted}{\thepage}}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcommand{\metric}[2]{\begin{minipage}[t]{0.23\linewidth}\textcolor{muted}{\small #1}\\[-1pt]{\Large\bfseries\color{navy}#2}\end{minipage}}
+\newtcolorbox{keybox}{colback=soft,colframe=blue,boxrule=0.8pt,arc=2mm,left=3mm,right=3mm,top=2mm,bottom=2mm}
+\newtcolorbox{limitbox}{colback=soft,colframe=orange,boxrule=0.8pt,arc=2mm,left=3mm,right=3mm,top=2mm,bottom=2mm}
+
+\begin{document}
+
+{\color{navy}\Huge\bfseries Wind-Along-Path Bezier Regression}\par
+{\large Step 3 deliverable using the DLR Oberpfaffenhofen CFD atlas}\par
+\vspace{2mm}
+\textcolor{muted}{Implementation and experiment report - 30 November 2026}
+
+\begin{keybox}
+\textbf{Outcome.} The existing 3D wind atlas is sampled along a 325 m trajectory and compressed into a
+piecewise Bezier curve $W(t)$ using the constrained linear least-squares construction from Huang et al.
+The paper-aligned reference fit uses degree \SelectedDegree{} and \SelectedSegments{} path-aligned segments.
+Its dense-path vector RMSE is \FitRMSE{} m/s, or \FitRelative\% of the mean wind magnitude.
+\end{keybox}
+
+\vspace{2mm}
+\metric{Vector RMSE}{\FitRMSE{} m/s}\hfill
+\metric{95th percentile}{\FitPninetyfive{} m/s}\hfill
+\metric{Relative RMSE}{\FitRelative\%}\hfill
+\metric{Fit samples}{\TrainingSamples}
+
+\section*{Scenario and input path}
+The wind is from \WindDirection$^\circ$ at a \ReferenceSpeed{} m/s reference speed. The UAV follows the
+four-leg polyline at \PathSpeed{} m/s, giving \PathDuration{} s of flight. Wind is queried from the regular
+$5\times5\times2.5$ m atlas, not from the raw OpenFOAM mesh. The fit uses \TrainingSamples{} samples; error is
+evaluated independently on \DenseSamples{} dense lookup points.
+
+\begin{center}
+\includegraphics[width=0.86\textwidth]{path-and-wind.png}
+\end{center}
+\vfill
+\textcolor{muted}{Black outlines are building footprints. The displayed slice is at $z=35$ m; the sampled path itself varies from 30 to 45 m.}
+
+\newpage
+\section*{Method: CFD samples to a differentiable wind curve}
+For the spatial path $B(t)$, each lookup sample is $u(B(t_k))$. On segment $j$, local time is
+$\lambda_k=(t_k-\tau_j)/T_j$. With Bernstein row $\alpha(\lambda_k)$, the regression is
+\[
+  \min_w \sum_k \left\|\left(\alpha(\lambda_k)\otimes I_3\right)w_j-u(B(t_k))\right\|_2^2
+  \quad\text{subject to}\quad Cw=0.
+\]
+The matrix $C$ enforces matching value and physical time derivative at segment boundaries. Time scaling matters:
+the derivative constraint contains $T_j^{-1}$, so matching derivatives only in local $\lambda$ would be wrong when
+segment durations differ. The constrained solve is implemented through the null space of $C$.
+
+\begin{center}
+\includegraphics[width=0.96\textwidth]{wind-fit-time-series.png}
+\end{center}
+
+\begin{keybox}
+\textbf{Reference fit.} Degree \SelectedDegree, \SelectedSegments{} segments, C1 continuity,
+\EffectiveParameters{} effective parameters per wind component, and condition number \FitCondition.
+Component RMSE: east \FitRMSEX, north \FitRMSEY, vertical \FitRMSEZ{} m/s.
+\end{keybox}
+
+\newpage
+\section*{Error analysis: degree versus number of segments}
+The main lever is segmentation. A single high-degree curve cannot represent all wake transitions well; four or more
+segments localise those changes. Degree helps within each segment, but also increases conditioning and parameter count.
+
+\begin{center}
+\includegraphics[width=0.80\textwidth]{fit-error-heatmap.png}
+\end{center}
+
+\begin{center}
+\includegraphics[width=0.80\textwidth]{accuracy-vs-complexity.png}
+\end{center}
+
+\begin{keybox}
+\textbf{Selection rule.} The reference is not the numerically smallest error in the sweep. Degree 7 and four segments
+match the paper's trajectory degree and the four path legs while remaining compact. The 8-segment degree-7 model reaches
+about 0.040 m/s RMSE, but uses 50 parameters per component and is unnecessary for this demonstration.
+\end{keybox}
+
+\newpage
+\section*{Residuals and engineering interpretation}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{selected-fit-residuals.png}
+\end{center}
+
+\begin{tabularx}{\textwidth}{@{}lXr@{}}
+\toprule
+Metric & Meaning & Result \\
+\midrule
+Vector RMSE & Typical Euclidean error across all three components & \FitRMSE{} m/s \\
+Vector MAE & Mean residual magnitude & \FitMAE{} m/s \\
+P95 & Error below which 95\% of dense samples fall & \FitPninetyfive{} m/s \\
+Maximum & Largest dense-sample residual on this path & \FitMaximum{} m/s \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{What is now ready for step 5}
+\begin{itemize}
+  \item A reusable path sampler and piecewise Bezier regression library.
+  \item C0/C1/higher continuity constraints with correct physical time scaling.
+  \item A documented NPZ export containing breakpoints and $3$D wind control points.
+  \item A reproducible degree/segment sweep and plots of $W(t)$ against CFD lookup samples.
+\end{itemize}
+
+\begin{limitbox}
+\textbf{Limitations.} This result compresses wind along a \emph{given} path; it does not yet optimise the path.
+The source field is steady RANS mean wind, so gusts and transient turbulence are absent. The error reported here is
+regression error against the atlas lookup, not error against physical measurements. Step 5 must compare minimum snap
+against snap plus thrust on the same scene, time budget, and wind condition.
+\end{limitbox}
+
+\subsection*{Reproduce}
+\texttt{.venv/bin/python -m pytest DLR/wind\_regression/test\_bezier\_wind.py -q}\\
+\texttt{.venv/bin/python DLR/wind\_regression/run\_study.py}\\
+\texttt{sh DLR/wind\_regression/report/build.sh}
+
+\small
+Method source: Y. Huang, M. Greiff, A. Vinod, and S. Di Cairano,
+``Leveraging Computational Fluid Dynamics in UAV Motion Planning,'' ACC 2024,
+\href{https://doi.org/10.23919/ACC60939.2024.10644753}{doi:10.23919/ACC60939.2024.10644753}.
+
+\end{document}

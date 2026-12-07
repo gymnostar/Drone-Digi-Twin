@@ -1,0 +1,36 @@
+corridor: 12 boxes, T = 80.5 s; min-snap solved in 0.11 s
+  min-snap    E =    14817 J  thrust^2 =    32726  snap = 0.0946  L = 819 m  clr = 7.5 m  0.11 s / 0 it
+  thrust, no wind E =    14260 J  thrust^2 =    32544  snap = 0.268  L = 810 m  clr = 5.5 m  0.67 s / 8 it
+  thrust, uniform wind E =    14260 J  thrust^2 =    32544  snap = 0.268  L = 810 m  clr = 5.5 m  0.65 s / 8 it
+  paper BCD   E =    14278 J  thrust^2 =    32543  snap = 0.268  L = 810 m  clr = 5.9 m  0.32 s / 4 it
+  SQP (ours)  E =    13906 J  thrust^2 =    32527  snap = 0.286  L = 813 m  clr = 6.6 m  1.46 s / 13 it
+  dir   0: -0.68 %
+  dir  30: -7.85 %
+  dir  60: -6.91 %
+  dir  90: +1.56 %
+  dir 120: +4.26 %
+  dir 150: +6.33 %
+  dir 180: +7.06 %
+  dir 210: +8.52 %
+  dir 240: +6.15 %
+  dir 270: +5.32 %
+  dir 300: +3.86 %
+  dir 330: +1.12 %
+  drag 0.5 speed 4: +3.85 %
+  drag 0.5 speed 8: +4.09 %
+  drag 0.5 speed 12: +4.50 %
+  drag 1 speed 4: +5.72 %
+  drag 1 speed 8: +6.15 %
+  drag 1 speed 12: +7.37 %
+  drag 2 speed 4: +8.44 %
+  drag 2 speed 8: +9.37 %
+  drag 2 speed 12: +10.42 %
+  drag 4 speed 4: +14.17 %
+  drag 4 speed 8: +14.70 %
+  drag 4 speed 12: +15.39 %
+  drag 8 speed 4: +20.58 %
+  drag 8 speed 8: +20.16 %
+  drag 8 speed 12: +20.14 %
+  time scaling: min-snap T = 80.5 s, wind-aware T = 38.1 s
+done in 193 s
+EXIT 0

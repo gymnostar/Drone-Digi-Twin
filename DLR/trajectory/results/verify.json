@@ -1,0 +1,220 @@
+{
+  "A_safety": {
+    "min-snap": {
+      "min_clearance_m": 7.482995581257301,
+      "nearest_node_solid_hits": 0,
+      "all_samples_in_their_box": true,
+      "min_height_agl_m": 17.499999999999993
+    },
+    "thrust, no wind": {
+      "min_clearance_m": 5.50572837741275,
+      "nearest_node_solid_hits": 0,
+      "all_samples_in_their_box": true,
+      "min_height_agl_m": 17.499999999999993
+    },
+    "thrust, uniform wind": {
+      "min_clearance_m": 5.505728374414266,
+      "nearest_node_solid_hits": 0,
+      "all_samples_in_their_box": true,
+      "min_height_agl_m": 17.49999999999999
+    },
+    "paper BCD": {
+      "min_clearance_m": 5.891837087852877,
+      "nearest_node_solid_hits": 0,
+      "all_samples_in_their_box": true,
+      "min_height_agl_m": 17.5
+    },
+    "SQP (ours)": {
+      "min_clearance_m": 6.550333994679139,
+      "nearest_node_solid_hits": 0,
+      "all_samples_in_their_box": true,
+      "min_height_agl_m": 17.500000000000004
+    }
+  },
+  "B_constraints": {
+    "min-snap": {
+      "max_end_derivative": 1.1368683772161603e-13,
+      "max_junction_jump_d0_to_d4": 2.673804999631102e-08,
+      "start_error_m": 5.684341886080802e-14,
+      "goal_error_m": 2.842170943040401e-14
+    },
+    "thrust, no wind": {
+      "max_end_derivative": 1.7053025658242404e-13,
+      "max_junction_jump_d0_to_d4": 2.2684114142634826e-08,
+      "start_error_m": 5.684341886080802e-14,
+      "goal_error_m": 1.1368683772161603e-13
+    },
+    "thrust, uniform wind": {
+      "max_end_derivative": 2.2737367544323206e-13,
+      "max_junction_jump_d0_to_d4": 2.2684112366277986e-08,
+      "start_error_m": 2.842170943040401e-14,
+      "goal_error_m": 5.684341886080802e-14
+    },
+    "paper BCD": {
+      "max_end_derivative": 2.2737367544323206e-13,
+      "max_junction_jump_d0_to_d4": 2.264586562716886e-08,
+      "start_error_m": 5.684341886080802e-14,
+      "goal_error_m": 5.684341886080802e-14
+    },
+    "SQP (ours)": {
+      "max_end_derivative": 1.1368683772161603e-13,
+      "max_junction_jump_d0_to_d4": 2.3962867246041242e-08,
+      "start_error_m": 5.684341886080802e-14,
+      "goal_error_m": 5.684341886080802e-14
+    }
+  },
+  "C_uniform_theorem": {
+    "max_controlpoint_diff_nowind_vs_uniform_m": 5.145665227246354e-09,
+    "coupling_minsnap": -82.2593625,
+    "coupling_sqp": -82.25936249999992,
+    "K_W_dot_displacement": -82.25936250000001
+  },
+  "D_interpolators": {
+    "max_abs_diff_mps": 4.762406753400228e-07,
+    "points_compared": 2000
+  },
+  "E_dt_convergence": {
+    "min-snap": {
+      "dt_0.05": 14817.337073387363,
+      "dt_0.005": 14817.3375375992
+    },
+    "thrust, no wind": {
+      "dt_0.05": 14259.95596211709,
+      "dt_0.005": 14259.953472618485
+    },
+    "thrust, uniform wind": {
+      "dt_0.05": 14259.95596184597,
+      "dt_0.005": 14259.95347232827
+    },
+    "paper BCD": {
+      "dt_0.05": 14278.153620503603,
+      "dt_0.005": 14278.153333086164
+    },
+    "SQP (ours)": {
+      "dt_0.05": 13906.326593032667,
+      "dt_0.005": 13906.327278620469
+    }
+  },
+  "F_momentum_model_J": {
+    "min-snap": 15082.672835991825,
+    "thrust, no wind": 14527.56540191428,
+    "thrust, uniform wind": 14527.565401701382,
+    "paper BCD": 14546.383044856346,
+    "SQP (ours)": 14163.98557496089
+  },
+  "F_momentum_saving_pct": {
+    "min-snap": 0.0,
+    "thrust, no wind": 3.6804314468247945,
+    "thrust, uniform wind": 3.680431448236343,
+    "paper BCD": 3.555668129694689,
+    "SQP (ours)": 6.091010996662794
+  },
+  "G_wind_fit_in_loop": {
+    "rmse_mps": 0.047833607059242035,
+    "max_mps": 0.27374685745588684
+  },
+  "H_robustness": [
+    {
+      "segments": 10,
+      "seed_z": 45.0,
+      "total_pct": 9.396417601682627,
+      "nowind_pct": 7.708089091542092,
+      "paper_pct": 7.534587259554481,
+      "map_share_pct": 1.829335305252433
+    },
+    {
+      "segments": 10,
+      "seed_z": 47.5,
+      "total_pct": 3.056135453954767,
+      "nowind_pct": 1.160284412334267,
+      "paper_pct": 1.0640570765662605,
+      "map_share_pct": 1.918106532731756
+    },
+    {
+      "segments": 10,
+      "seed_z": 50.0,
+      "total_pct": 3.0448451356960726,
+      "nowind_pct": 1.1372347522669135,
+      "paper_pct": 1.041302630824692,
+      "map_share_pct": 1.9295539414146634
+    },
+    {
+      "segments": 12,
+      "seed_z": 45.0,
+      "total_pct": 4.742725803620984,
+      "nowind_pct": 1.6972224836379612,
+      "paper_pct": 1.7536137278785335,
+      "map_share_pct": 3.098084710247495
+    },
+    {
+      "segments": 12,
+      "seed_z": 47.5,
+      "total_pct": 6.148273983662788,
+      "nowind_pct": 3.76168206547286,
+      "paper_pct": 3.6388687806269804,
+      "map_share_pct": 2.479877006800535
+    },
+    {
+      "segments": 12,
+      "seed_z": 50.0,
+      "total_pct": 5.815093070797839,
+      "nowind_pct": 4.087673157180827,
+      "paper_pct": 4.101818275845481,
+      "map_share_pct": 1.8010405653570483
+    },
+    {
+      "segments": 14,
+      "seed_z": 45.0,
+      "total_pct": 11.59847469248062,
+      "nowind_pct": 9.372671538761,
+      "paper_pct": 9.214070601562751,
+      "map_share_pct": 2.455995549589207
+    },
+    {
+      "segments": 14,
+      "seed_z": 47.5,
+      "total_pct": 11.447704481638066,
+      "nowind_pct": 9.334293162830566,
+      "paper_pct": 9.176057292869055,
+      "map_share_pct": 2.3309930430510772
+    },
+    {
+      "segments": 14,
+      "seed_z": 50.0,
+      "total_pct": 7.04353158652421,
+      "nowind_pct": 3.7830666685079617,
+      "paper_pct": 4.222985068345264,
+      "map_share_pct": 3.3886601922585746
+    }
+  ],
+  "I_power_sanity": {
+    "hover_W": 168.48421774108203,
+    "mass_kg": 2.038735983690112,
+    "CdA_m2": 0.01509,
+    "K_Ns_per_m": 0.09242625000000002,
+    "power_at_10mps_W": 126.01693850079343,
+    "min_power_speed_mps": 10.213551693961746,
+    "max_range_speed_mps": 18.294449306163273,
+    "drag_force_at_10mps_N": 0.9242625000000001,
+    "weight_N": 20.0
+  },
+  "J_paper_mode_history": [
+    4759.03324,
+    4734.53391,
+    4734.31272,
+    4734.30338,
+    4734.3028
+  ],
+  "J_sqp_history": [
+    4759.03324,
+    4746.29175,
+    4737.67717,
+    4733.19235,
+    4732.2823,
+    4732.18654,
+    4732.18526,
+    4732.18093,
+    4732.17555,
+    4732.17551
+  ]
+}

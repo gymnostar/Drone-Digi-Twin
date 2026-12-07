@@ -1,0 +1,191 @@
+% Weekly report 1 Dec 2026: steps 3-5 (wind along a path, drag, wind-aware Bezier planner).
+% Build: sh DLR/slides/2026-12-01/build.sh   (numbers.tex and two figures come from the result JSONs)
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{default}
+\usecolortheme{dove}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\graphicspath{{./}{../../trajectory/fig/}{../../wind_regression/fig/}{../../atlas/results/}{../../meshStudy/report/fig/}}
+\input{numbers.tex}
+\newcommand{\hl}[1]{\textcolor{blue!70!black}{\textbf{#1}}}
+
+\title{Weekly report SwarmLink}
+\subtitle{Does the wind map change the drone's path, and save energy?}
+\author{}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{This week}
+\Large
+Does the \hl{wind map change the trajectory},\\[4pt]
+and does it \hl{save energy}?
+
+\vspace{1.2em}
+\normalsize
+\begin{tabular}{@{}ll@{}}
+1--2 \; theory, CFD, wind atlas & done before \\
+3 \; wind along a path & \hl{done} \\
+4 \; drag model & \hl{done} (simulated) \\
+5 \; planner & \hl{done} \\
+6 \; evaluation, report & mostly \\
+\end{tabular}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Starting point: the CFD wind atlas (steps 1--2)}
+\centering
+\includegraphics[height=0.74\textheight]{atlas_maps_10m.png}
+
+\small
+12 wind directions, steady RANS ($k$--$\varepsilon$) on the mesh-study mesh, $w(p, V, \theta)$ for any point, speed and direction.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Step 3: the wind along a path, as one smooth curve}
+\begin{columns}[c]
+\begin{column}{0.64\textwidth}
+\includegraphics[width=\textwidth]{wind-fit-time-series.png}
+\end{column}
+\begin{column}{0.34\textwidth}
+Ask the atlas for the wind along the path, fit a smooth curve $W(t)$.
+
+\medskip
+Error \hl{\RegRmse\,m/s}.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Step 5: the planner}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{The path:} \NSeg{} smooth Bézier pieces
+\begin{itemize}
+\item each piece stays in a safe box
+\item starts and ends hovering
+\end{itemize}
+\medskip
+\textbf{What it minimises:}\\
+smoothness (snap) \;+\; rotor effort in the wind (thrust$^2$)
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Paper's loop:} looks at the wind along the old path only.
+
+\medskip
+\textbf{Ours (SQP):} also knows where the calmer air is next to the path, so it can move there.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{The wind map changes the path}
+\centering
+\includegraphics[width=0.92\textwidth]{trajectories.png}
+
+Into the wind: the path moves into the \hl{sheltered air} behind the buildings.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Energy}
+\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+Planner & vs.\ min snap \\
+\midrule
+Min snap (wind-blind) & --- \\
+Snap + thrust, no wind & $-$\SavNo\,\% \\
+Snap + thrust, paper's loop & $-$\SavPaper\,\% \\
+Snap + thrust, \textbf{SQP} & \hl{$-$\SavTot\,\%} \\
+\bottomrule
+\end{tabular}
+
+\vspace{1.2em}
+\Large
+\SavNo\,\% smoother flying \;+\; \hl{\SavMap\,\% the wind map}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Why compare against ``no wind''?}
+\Large
+A wind that's the same everywhere\\ can't change the best path.
+
+\vspace{1em}
+Only the \hl{differences between places} can,\\ and that's what the CFD gives.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Which number holds up?}
+\centering
+\includegraphics[width=0.8\textwidth]{robustness.png}
+
+Total saving: \RobTotMin--\RobTotMax\,\%, depends on setup.\quad
+Wind map: \hl{\RobMapMin--\RobMapMax\,\%, stable}.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{More drag, more wind $\Rightarrow$ the map matters more}
+\centering
+\includegraphics[width=0.92\textwidth]{drag-speed-grid.png}
+
+Up to \hl{\GridMapMax\,\%}, the paper's trend.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Step 4: drag}
+\centering
+\includegraphics[width=0.95\textwidth]{drag-calibration.png}
+
+Slow flights make drag look smaller than it is at cruise speed.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Where it breaks}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\includegraphics[width=\textwidth]{proxy.png}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Thrust$^2$ isn't real energy.}
+\begin{itemize}
+\item tailwind: up to \hl{\TailWorst\,\% worse}
+\item free flight time: it rushes, \hl{+\EFree\,\%}
+\end{itemize}
+\medskip
+Fix: put the real power model in the cost.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Wind turbine?}
+\Large
+No turbine for now.
+
+\vspace{0.8em}
+\normalsize
+Adding one later = re-run the CFD, no code change.\\
+One pilot run first to see if it matters.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Next}
+\Large
+\begin{enumerate}
+\item many routes, all wind directions
+\item real power model as the cost
+\item final report
+\end{enumerate}
+\end{frame}
+
+\end{document}

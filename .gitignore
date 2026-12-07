@@ -40,3 +40,14 @@ __pycache__/
 /scenes/*/results/**/samples.json
 /scenes/*/results/**/*.npz
 /scenes/*/results/**/matched_mean_bins.csv
+
+# Wind atlas: solver cases and gridded fields are large (rebuild with DLR/atlas/run_atlas.sh)
+/DLR/atlas/cases.noindex/
+/DLR/atlas/grid.noindex/
+/DLR/atlas/run_atlas.out
+.pytest_cache/
+/DLR/planner/results/cache/
+
+/DLR/atlas/*.out
+/DLR/atlas/*.log
+/DLR/slides/*/build.log

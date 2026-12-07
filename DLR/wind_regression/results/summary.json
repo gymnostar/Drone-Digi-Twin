@@ -1,0 +1,55 @@
+{
+  "method": "Huang et al. ACC 2024 equations 8-11; equality-constrained linear least squares",
+  "theta_deg": 240.0,
+  "reference_speed_mps": 8.0,
+  "path_ground_speed_mps": 12.0,
+  "path_duration_s": 27.11836127173766,
+  "path_length_m": 325.4203352608519,
+  "n_training_samples": 110,
+  "n_dense_samples": 544,
+  "selected_model": {
+    "degree": 7,
+    "segments": 4,
+    "continuity": 1,
+    "effective_parameters_per_component": 26,
+    "condition_number": 63.406412346375,
+    "vector_rmse_mps": 0.08771435459001961,
+    "vector_mae_mps": 0.05335254480028434,
+    "vector_p95_mps": 0.21972236330099287,
+    "vector_max_mps": 0.3946203719675319,
+    "component_rmse_mps": [
+      0.06484181610017262,
+      0.057466406225909566,
+      0.013673296656396827
+    ],
+    "rmse_over_mean_wind_pct": 2.059937915937539
+  },
+  "mean_wind_speed_mps": 4.258106708526611,
+  "waypoints_m": [
+    [
+      320.0,
+      200.0,
+      45.0
+    ],
+    [
+      300.0,
+      200.0,
+      35.0
+    ],
+    [
+      80.0,
+      140.0,
+      30.0
+    ],
+    [
+      20.0,
+      150.0,
+      30.0
+    ],
+    [
+      10.0,
+      160.0,
+      30.0
+    ]
+  ]
+}

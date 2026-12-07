@@ -1,0 +1,25 @@
+{
+  "vmax_2": {
+    "K_Ns_per_m": 0.015833603206798427,
+    "CdA_m2": 0.015773955497450674,
+    "rmse_linear_N": 0.049921810844842984,
+    "rmse_quadratic_N": 0.04985575157819257,
+    "BIC": {
+      "linear": -179827.5278858669,
+      "quadratic": -179906.97573930988
+    }
+  },
+  "vmax_6": {
+    "K_Ns_per_m": 0.04517397543383137,
+    "CdA_m2": 0.015165995055272294,
+    "rmse_linear_N": 0.05693250619171716,
+    "rmse_quadratic_N": 0.04985575157819257,
+    "BIC": {
+      "linear": -171943.0199263298,
+      "quadratic": -179906.97573930988
+    }
+  },
+  "true_CdA_m2": 0.01509,
+  "planner_secant_K_Ns_per_m": 0.09242625000000002,
+  "note": "Linear K depends on the speed range flown: it is the secant of a quadratic law. The planner uses K = 1/2 rho CdA v_ref at v_ref = 10 m/s; slow-flight K underestimates cruise drag."
+}
