@@ -1,0 +1,529 @@
+% Steps 1, 4, 5 of the wind pipeline (Henry), drawn to sit beside Fausto's deck "Wind on the radio tiles" (steps 2, 3, 6).
+% Same look as his: Excalifont, his teal / plum / marker yellow, sketchy lines, "gap:" lines in plum.
+% Build: sh windtiles/slides/2026-12-08-steps-1-4-5/build.sh  -> slides.pdf (to show) + notes.pdf (what to say)
+% Numbers come from ../2026-12-08/numbers.tex (generated from windtiles/results by ../2026-12-08/make_assets.py).
+\documentclass[aspectratio=169,9pt]{beamer}
+\usepackage{fontspec}
+\setsansfont{Excalifont}[Path=./, Extension=.ttf, UprightFont=*-Regular, BoldFont=*-Regular, BoldFeatures={FakeBold=1.5}]
+\setmainfont{Excalifont}[Path=./, Extension=.ttf, UprightFont=*-Regular]
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathmorphing, calc, positioning, backgrounds, arrows.meta, patterns}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\graphicspath{{../2026-12-08/}{./}}
+\input{../2026-12-08/numbers.tex}
+
+\ifdefined\withnotes \setbeameroption{show only notes} \fi
+
+% ---------- Fausto's palette ----------
+\definecolor{ink}{HTML}{1E1E1E}
+\definecolor{teal}{HTML}{1E8A84}
+\definecolor{plum}{HTML}{4A1A6B}
+\definecolor{grey}{HTML}{8B8F92}
+\definecolor{light}{HTML}{C9CCCF}
+\definecolor{yel}{HTML}{FCEC51}
+\definecolor{tealbg}{HTML}{D8EEEC}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{itemize item}{fg=teal}
+\setbeamertemplate{itemize item}{\raisebox{0.2ex}{\tikz\draw[teal, line width=0.9pt] (0,0) -- (0.16,0);}}
+\setbeamersize{text margin left=9mm, text margin right=9mm}
+\setbeamertemplate{frametitle}{\vspace*{5mm}{\fontsize{16}{19}\selectfont\insertframetitle}\vspace*{1mm}}
+\setbeamerfont{note page}{size=\small}
+\setbeamertemplate{note page}{%
+  \vspace*{3mm}\hfill\insertslideintonotes{0.25}\par\vspace{-26mm}
+  {\fontsize{13}{15}\selectfont\color{teal}\insertframetitle}\par\vspace{2mm}
+  \begin{minipage}[t]{0.6\paperwidth}\raggedright\insertnote\end{minipage}}
+
+% ---------- the hand-drawn look ----------
+\pgfmathsetseed{2026}
+\tikzset{
+  sk/.style={decorate, decoration={random steps, segment length=5pt, amplitude=0.4pt}, line join=round, line cap=round, line width=0.9pt},
+  box/.style={sk, rounded corners=0.6pt, minimum width=21mm, minimum height=13mm, align=left, inner sep=2.5mm, anchor=north west},
+  arr/.style={-{Straight Barb[length=2.2mm]}, line width=0.8pt, line cap=round},
+}
+% marker highlight, as on Fausto's slides
+\newcommand{\hl}[1]{\tikz[baseline=(t.base)]{\node[inner xsep=3pt, inner ysep=0pt, text=ink](t){\phantom{#1}};
+  \fill[yel] ([xshift=-1pt, yshift=-0.55ex]t.base west) rectangle ([xshift=1pt, yshift=1.35ex]t.base east);
+  \node[inner xsep=3pt, inner ysep=0pt, text=ink] at (t){#1};}}
+% step number in a circle
+\newcommand{\badge}[2][teal]{\tikz[baseline=-0.75ex]{\draw[sk, #1, line width=1pt] (0,0) circle (2.9mm); \node[#1, font=\fontsize{11}{11}\selectfont] at (0,0) {#2};}\hspace{2.5mm}}
+\newcommand{\bigt}[1]{{\fontsize{12.5}{15}\selectfont #1}}
+\newcommand{\g}[1]{{\color{grey}#1}}
+\newcommand{\gap}[1]{{\small\color{plum}gap: #1}}
+\newcommand{\bottom}[2]{\vfill{\fontsize{12.5}{15}\selectfont\hl{#1}}\par\vspace{1.5mm}#2\par\vspace{4mm}}
+
+\begin{document}
+
+% =============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \node[anchor=west, font=\fontsize{23}{27}\selectfont] at ([xshift=11mm, yshift=2mm]current page.west) {From city map to wind in 40 ms};
+  \node[anchor=west, text=grey, font=\fontsize{12}{15}\selectfont] at ([xshift=11.5mm, yshift=-8mm]current page.west) {the tiles, the network, and how wrong it is};
+  \node[anchor=west, text=grey, font=\fontsize{9.5}{12}\selectfont] at ([xshift=11.5mm, yshift=-26mm]current page.west) {Henry, 8 December 2026 \quad·\quad steps 1, 4, 5 \quad·\quad Fausto has 2, 3, 6};
+  \begin{scope}[scale=0.75, shift={([xshift=-36mm, yshift=-7mm]current page.north east)}]
+    \draw[sk, grey] (0,0) rectangle (2.4,-2.4);
+    \foreach \x/\y/\w/\h in {0.25/-0.3/0.6/0.4, 1.4/-0.25/0.4/0.7, 0.4/-1.3/0.8/0.35, 1.5/-1.35/0.55/0.55, 0.9/-2.0/0.4/0.25}
+      \fill[ink] (\x,\y) rectangle ++(\w,-\h);
+    \draw[sk, teal, line width=1.3pt] (-0.4,-3.0) .. controls (0.4,-2.8) and (1.2,-3.25) .. (2.6,-3.0);
+    \draw[sk, teal, line width=1.3pt] (0.3,-3.45) .. controls (0.9,-3.3) and (1.7,-3.65) .. (2.6,-3.45);
+  \end{scope}
+\end{tikzpicture}
+\note{%
+\textbf{Open with:} ``Fausto made the wind. I did the parts around it: the cities everything runs on, the network that replaces his CFD, and the test of how far you can trust that network.''\par\medskip
+\textbf{The 40 ms in the title:} one CFD run is 2.4 min per tile at 2 m on the laptop (16--45 min at 1 m). The network gives the same 4 wind maps in about 40 ms, on any tile, including tiles nobody has simulated.\par\medskip
+Keep it short: 3 parts, about 10 minutes, questions at the end.}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{Where my part sits}
+\vspace{6mm}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \foreach \i/\t/\s/\mine in {1/tile/128 m city map/1, 2/CFD/air cut in boxes/0, 3/dataset/540 pairs/0, 4/U-Net/40 ms per map/1, 5/test/unseen tiles/1, 6/RL planner/reads the wind/0} {
+    \pgfmathsetmacro{\xx}{(\i-1)*23.6}
+    \ifnum\mine=1 \def\c{teal}\def\tc{ink}\def\lw{1.3pt}\else\def\c{grey}\def\tc{grey}\def\lw{0.8pt}\fi
+    \draw[sk, \c, line width=\lw] (\xx+10.5, 20) circle (3.3);
+    \node[\c, font=\fontsize{10}{10}\selectfont] at (\xx+10.5, 20) {\i};
+    \draw[sk, \c, line width=\lw] (\xx, 13) rectangle (\xx+21, 0);
+    \node[anchor=north west, text=\tc, font=\fontsize{10.5}{12}\selectfont] at (\xx+0.8, 12.2) {\t};
+    \node[anchor=north west, text=\tc, font=\fontsize{6.5}{8}\selectfont] at (\xx+0.8, 5.6) {\s};
+    \ifnum\i<6 \draw[arr, grey] (\xx+21.6, 6.5) -- (\xx+23.1, 6.5); \fi
+  }
+  \node[anchor=north west, teal, font=\small, align=left] at (0,-2) {the same cities\\as the radio team};
+  \node[anchor=north west, teal, font=\small, align=left] at (70.8,-2) {wind at 15 / 30 / 45 / 60 m from the\\map alone, and how wrong it is};
+  \draw[arr, grey] (10.5,-19) -- (10.5,-11);
+  \node[anchor=west, grey, font=\small] at (13,-17) {radio team: same generator, same seed, then Sionna radio maps};
+\end{tikzpicture}
+\bottom{the network answers: what is the wind here, without running CFD?}{\hfill\g{\small teal = me, grey = Fausto}}
+\note{%
+\textbf{Say:} ``Fausto's 2, 3 and 6 are the CFD, the dataset and the planner. Mine are the three teal boxes.''\par\medskip
+\textbf{Why a network at all} (people will ask):
+\begin{itemize}
+\item the RL trains on many tiles and directions; CFD at 1 m is 16--45 min per tile, so it can't sit in the training loop;
+\item the network is a function (map in, wind out) in about 40 ms, and works on tiles that were never simulated;
+\item Stefano's plan from 1 Dec: the RL also reads the network's inner layer as a summary of the map (slide on skips).
+\end{itemize}
+\textbf{Hand-offs:} 1 feeds Fausto's 2 (his CFD meshes my tiles); his 3 feeds my 4; my 5 tells his 6 how far to trust the wind.}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge{1}The radio team's cities, rebuilt exactly}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\vspace{1mm}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \foreach \t/\y in {seed 2026/22, kind: grid/11, number 17/0} {
+    \draw[sk] (0,\y) rectangle (24,\y+8);
+    \node[anchor=west, font=\small] at (1.5,\y+4) {\t};
+    \draw[arr, grey] (25,\y+4) -- (33,12);
+  }
+  \draw[arr] (34,12) -- (39,12);
+  \node[anchor=west, inner sep=0] at (40,12) {\includegraphics[width=27mm]{tile_grid.png}};
+  \node[anchor=north west, font=\scriptsize] at (40,-4) {grid 17: always this one};
+  \foreach \k in {0,...,13} \draw[sk, grey, line width=0.6pt] (\k*3.4,-14) rectangle ++(2.4,2.4);
+  \foreach \k in {14,...,19} \draw[teal, dashed, line width=0.6pt] (\k*3.4,-14) rectangle ++(2.4,2.4);
+  \node[anchor=north west, grey, font=\scriptsize] at (0,-15) {ours: 1 to 540};
+  \node[anchor=north west, teal, font=\scriptsize] at (47,-15) {theirs: to $\sim$1 620};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.51\textwidth}
+\bigt{their generator, not ours}\par
+\g{\small pinned commit, their seed 2026}\par\medskip
+\bigt{a tile = (seed, kind, number)}\par
+\g{\small more tiles only add numbers; old tiles never change}\par\medskip
+\bigt{each tile gives}\par
+\small 128 $\times$ 128 height map, 1 m cells, buildings 6--55 m\\
+3D shapes for Sionna and for Fausto's CFD\\
+24 radio stations: open, street, courtyard
+\end{column}
+\end{columns}
+\bottom{same seed + same code = same tiles, nothing to copy}{\gap{not proven yet: compare their scene\_hash fingerprints once we have access (10 Dec)}}
+\note{%
+\textbf{Say:} ``I didn't invent cities. I ran the radio team's own generator, at a fixed commit, with their seed.''\par\medskip
+\textbf{Why this matters:} the planner will read radio and wind \emph{for the same tile}. If the cities differ by one building, the two maps describe different worlds.\par\medskip
+\textbf{How it works:} each tile's randomness comes only from (seed, kind, number). So grid number 17 is always the same tile, and asking for 1 620 instead of 540 adds tiles 541+ without touching the first 540.\par\medskip
+\textbf{The 540:} it's the generator's default (150 per training kind, 30 per held-out kind), not a number we picked for ``enough data''. Fausto's 3 says theirs (about 1 620) regenerate in about two more laptop days of CFD.\par\medskip
+\textbf{Honest gap:} it is ``by construction'', not checked. Their dataset stores a fingerprint per tile (scene\_hash); comparing takes seconds once we have access (asked for 10 Dec).}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge{1}Six kinds of city, three kept hidden}
+\vspace{2mm}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \foreach \k/\d/\i in {blocks/{scattered,\\any shape}/0, grid/{streets\\8--16 m wide}/1, downtown/{towers in the\\middle, 30--55 m}/2,
+                        canyon/{long rows,\\narrow streets}/3, courtyard/{rings and\\U-shapes}/4, hilly/{hills up\\to $\sim$5 m}/5} {
+    \pgfmathsetmacro{\xx}{\i*23.3}
+    \ifnum\i>2 \def\c{plum}\else\def\c{grey}\fi
+    \node[anchor=north west, inner sep=0] at (\xx,0) {\includegraphics[width=20.5mm]{tile_\k.png}};
+    \draw[sk, \c, line width=1pt] (\xx,0) rectangle (\xx+20.5,-20.5);
+    \node[anchor=north west, text=\ifnum\i>2 plum\else ink\fi, font=\fontsize{10}{12}\selectfont] at (\xx-0.6,-21.5) {\k};
+    \node[anchor=north west, grey, font=\fontsize{6}{7.5}\selectfont, align=left] at (\xx-0.6,-27) {\d};
+  }
+  \draw[sk, teal] (0,2) -- (0,3.5) -- (67.4,3.5) -- (67.4,2);
+  \node[anchor=south west, teal, font=\small] at (-0.6,4) {training: 150 tiles of each};
+  \draw[sk, plum] (69.9,2) -- (69.9,3.5) -- (137.3,3.5) -- (137.3,2);
+  \node[anchor=south west, plum, font=\small] at (69.3,4) {held out: 30 of each, never seen in training};
+\end{tikzpicture}
+\bottom{held-out kinds test physics, not memorised layouts}{\g{\small colour = building height; dots = the 24 radio stations. The split itself is on Fausto's 3.}}
+\note{%
+\textbf{Say:} ``The generator makes six kinds of city. We train on three and keep three completely hidden.''\par\medskip
+\textbf{What each kind teaches the wind network:}
+\begin{itemize}
+\item \textbf{blocks}: the most neutral city: what one building does to the wind;
+\item \textbf{grid}: real city centres: wind channels along the streets (street canyons);
+\item \textbf{downtown}: a cluster of towers: strong wakes behind tall buildings.
+\end{itemize}
+\textbf{Why hold some out:} if the network did well only on kinds it trained on, it could just be recognising layouts. Canyon (long rows), courtyard (trapped calm air) and hilly (ground that isn't flat) test whether it learned the physics.\par\medskip
+\textbf{Detail worth one sentence:} for hilly tiles I had to blend the hills smoothly to flat ground outside the tile, otherwise the tile edge acts as a cliff in the CFD.}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge[teal]{4}A U-Net: map in, wind out}
+\begin{tikzpicture}[x=0.88mm, y=0.88mm]
+  \node[anchor=north west, inner sep=0] at (0,0) {\includegraphics[width=14.96mm]{tile_blocks.png}};
+  \draw[sk, grey] (0,0) rectangle (17,-17);
+  \node[anchor=north west, font=\small, align=left] at (-0.5,-18) {height map\\\g{\scriptsize 2 $\times$ 128 $\times$ 128}};
+  \draw[arr] (18.5,-8) -- (23,-8);
+  % encoder / decoder
+  \foreach \i/\n/\c in {0/128/16, 1/64/32, 2/32/64, 3/16/128} {
+    \pgfmathsetmacro{\h}{16-3.2*\i} \pgfmathsetmacro{\y}{-\i*7.5}
+    \pgfmathsetmacro{\xe}{24+\i*9} \pgfmathsetmacro{\xd}{24+(8-\i)*9}
+    \draw[sk] (\xe,\y) rectangle ++(4,-\h);
+    \draw[sk] (\xd,\y) rectangle ++(4,-\h);
+    \node[grey, font=\scriptsize, anchor=south] at (\xe+2,\y+0.3) {\n};
+    \node[grey, font=\scriptsize, anchor=south] at (\xd+2,\y+0.3) {\n};
+    \draw[teal, dashed, line width=0.8pt, -{Straight Barb[length=1.6mm]}] (\xe+4.6,\y-1.8) -- (\xd-0.6,\y-1.8);
+  }
+  \draw[sk, teal, fill=tealbg] (60,-30) rectangle ++(4,-3.2);
+  \node[teal, font=\small, anchor=north] at (56,-34) {middle: 8 $\times$ 8 $\times$ 256};
+  \node[teal, font=\scriptsize, anchor=south] at (62,2.6) {skip connections: fine detail goes straight across};
+  \draw[arr, grey] (53.5,-27) -- (59.5,-30.5); \draw[arr, grey] (64.5,-30.5) -- (70.5,-27);
+  \node[grey, font=\scriptsize, anchor=north west] at (76,-36) {px per side; channels 16 $\to$ 256};
+  \draw[arr] (101,-8) -- (105,-8);
+  \foreach \k in {3,2,1,0} \draw[sk, teal, fill=tealbg] (106+\k*1.6,-\k*1.6) rectangle ++(14,-14);
+  \node[anchor=north west, font=\small, align=left] at (106,-21) {wind (u, v, w)\\\g{\scriptsize at 15 / 30 / 45 / 60 m = 12 maps}};
+\end{tikzpicture}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}\small
+\begin{itemize}
+\item input: height $\div$ 64 m + building footprint
+\item error counted outside buildings only
+\item $\sim$2 M parameters, like the radio team's model
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}\small
+\begin{itemize}
+\item trained on \Ntrain\ maps, $\sim$20 min on the laptop GPU
+\item hand-off: \texttt{predict(map, direction)} and \texttt{embed(map)}
+\end{itemize}
+\end{column}
+\end{columns}
+\bottom{CFD: 2.4 min per tile. The network: 40 ms.}{}
+\note{%
+\textbf{Say:} ``A U-Net, the same kind of network the radio team uses. Left half shrinks the map to a summary, right half grows it back into the wind.''\par\medskip
+\textbf{Numbers to have ready:}
+\begin{itemize}
+\item input: 2 channels (height $\div$ 64 m, and a 0/1 building footprint), 128 $\times$ 128;
+\item 4 shrink steps: 128 $\to$ 64 $\to$ 32 $\to$ 16 $\to$ 8 px; channels 16 $\to$ 256;
+\item output: 12 maps = (u, v, w) at 4 heights, divided by the reference wind speed;
+\item loss: mean squared error, cells inside buildings excluded (no wind there to learn; same as the radio team's no-signal cells).
+\end{itemize}
+\textbf{For the planner team:} \texttt{api.py} takes a normal tile and a direction, does the rotation internally and gives back wind with buildings masked. Checked: predictions for the 4 directions equal the rotated prediction exactly.}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge[teal]{4}The network only ever sees wind from the west}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\begin{tikzpicture}[x=0.8mm, y=0.8mm]
+  % rotate
+  \node[anchor=north west, inner sep=0] at (0,0) {\includegraphics[width=15.2mm]{tile_grid.png}};
+  \draw[sk, grey] (0,0) rectangle (19,-19);
+  \draw[arr, teal, line width=1.2pt] (9.5,9) -- (9.5,1.5);
+  \node[teal, font=\scriptsize] at (9.5,11) {wind from the north};
+  \draw[arr] (22,-9.5) -- (32,-9.5); \node[font=\scriptsize, anchor=south] at (27,-9) {turn 90°};
+  \node[anchor=north west, inner sep=0, rotate=90] at (35,-19) {\includegraphics[width=15.2mm]{tile_grid.png}};
+  \draw[sk, grey] (35,0) rectangle (54,-19);
+  \draw[arr, teal, line width=1.2pt] (25,-24) -- (34,-24);
+  \node[teal, font=\scriptsize, anchor=west] at (35,-24) {always from the west};
+  % mirror
+  \node[anchor=north west, inner sep=0] at (0,-31) {\includegraphics[width=15.2mm]{tile_downtown.png}};
+  \draw[sk, grey] (0,-31) rectangle (19,-50);
+  \draw[arr] (22,-40.5) -- (32,-40.5); \node[font=\scriptsize, anchor=south] at (27,-40) {mirror};
+  \node[anchor=north west, inner sep=0, yscale=-1] at (35,-50) {\includegraphics[width=15.2mm]{tile_downtown.png}};
+  \draw[sk, grey] (35,-31) rectangle (54,-50);
+  \draw[grey, dashed] (33,-40.5) -- (56,-40.5);
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.43\textwidth}
+\bigt{direction: turn the map}\par
+\g{\small quarter turns are exact on the 1 m grid}\par\medskip
+\bigt{speed: scale the answer}\par
+\g{\small the pattern doesn't change with speed (Fausto's 2), so wind is stored $\div$ speed}\par\medskip
+\bigt{mirror across the wind}\par
+\g{\small an exact symmetry: a second valid example for free}
+\end{column}
+\end{columns}
+\bottom{one network covers every direction and speed}{\g{\small all its capacity goes to the buildings, none to learning direction}}
+\note{%
+\textbf{Say:} ``The network never learns what direction is. We turn the map so the wind always comes from the west, predict, and turn the answer back.''\par\medskip
+\textbf{Why it works:}
+\begin{itemize}
+\item \textbf{direction}: turning by 90° keeps the 1 m grid exact (no interpolation). Checked: 0 difference between ``turn the map, predict, turn back'' and the direct result;
+\item \textbf{speed}: in this regime the flow pattern only scales with speed (my DLR test: 0.4 \% difference between 8 and 10 m/s; Fausto's 2 uses the same fact);
+\item \textbf{mirror}: flipping the map across the wind and flipping v is an exact symmetry of the steady flow, so every map counts twice at no CFD cost.
+\end{itemize}
+\textbf{Lesson from the DLR work, if asked about directions in between:} blend neighbouring directions only after rotating them into the same frame. Plain averaging shrinks the wind vectors (a 30° blend was 7.5 \% off at 20 m).}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge[teal]{4}Skip connections: sharper wind, leakier summary}
+\vspace{3mm}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \foreach \i in {0,1,2} {
+    \pgfmathsetmacro{\h}{12-3*\i} \pgfmathsetmacro{\y}{-\i*6}
+    \draw[sk] (\i*8,\y) rectangle ++(3.5,-\h); \draw[sk] ({(6-\i)*8},\y) rectangle ++(3.5,-\h);
+    \draw[teal, dashed, line width=0.8pt, -{Straight Barb[length=1.5mm]}] (\i*8+4,\y-1.5) -- ({(6-\i)*8-0.5},\y-1.5);
+  }
+  \draw[sk, teal, fill=tealbg] (24,-18) rectangle ++(3.5,-3);
+\end{tikzpicture}\par
+\bigt{\color{teal}with skips}\par
+\g{\small details travel around the middle}\par
+\small error \textbf{\Test}, unseen kinds \Ood
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \foreach \i in {0,1,2} {
+    \pgfmathsetmacro{\h}{12-3*\i} \pgfmathsetmacro{\y}{-\i*6}
+    \draw[sk] (\i*8,\y) rectangle ++(3.5,-\h); \draw[sk] ({(6-\i)*8},\y) rectangle ++(3.5,-\h);
+  }
+  \draw[sk, plum, fill=plum!15] (24,-18) rectangle ++(3.5,-3);
+  \draw[sk, plum] (25.75,-19.5) ellipse (7 and 4.5);
+\end{tikzpicture}\par
+\bigt{\color{plum}without}\par
+\g{\small everything must pass through the middle}\par
+\small error \textbf{\NsTest}: \NsWorse\,\% worse
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\small the compact layer: 8 $\times$ 8 $\times$ 256, pooled to 4 $\times$ 4 $\times$ 256 = \textbf{4 096 numbers} (the embedding on Fausto's last slides)}\par
+\g{\small ``the layer before the last'' is 128 $\times$ 128 $\times$ 16 $\approx$ 262 000 numbers: not compact at all}
+\bottom{version 1: keep the skips, give the planner coarse 16 $\times$ 16 maps}{\gap{which layer the RL reads is Stefano's call; on 1 Dec he said ``slice in the middle''}}
+\note{%
+\textbf{Say:} ``Stefano wants the RL to read the network's inner layer. In a U-Net that layer may be incomplete, because the skip connections carry detail around it.''\par\medskip
+\textbf{Analogy that lands:} one person summarises a book on one page, another rewrites the book from that page. With skips, the rewriter also gets photocopies of the original pages, so the summary page can be lazy. The RL only gets the summary page.\par\medskip
+\textbf{The trade-off, measured:} without skips the summary is complete by construction, but the wind is \NsWorse\,\% worse (\NsTest\ vs \Test). Still far better than ignoring buildings (\Base).\par\medskip
+\textbf{Line up with Fausto:} his proposal is coarse 16 $\times$ 16 maps for the planner first, embeddings as a January comparison. So: use the accurate network now; the no-skip twin waits for January.\par\medskip
+\textbf{If Stefano wants proof:} train a small decoder on each frozen 4 096-number summary and see which rebuilds the wind better. Not done yet.}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge[teal]{5}How the test works}
+\vspace{3mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \fill[teal] (0,0) rectangle (32,-8);
+  \fill[pattern=north east lines, pattern color=teal] (32.5,0) rectangle (36,-8);
+  \draw[teal] (32.5,0) rectangle (36,-8);
+  \draw[sk, grey, fill=light!40] (36.5,0) rectangle (40.5,-8);
+  \draw[sk, plum, fill=plum!20] (41,0) rectangle (50,-8);
+  \node[anchor=north west, font=\scriptsize] at (0,-9) {train \Ntrain};
+  \node[anchor=north, font=\scriptsize, teal] at (34,-15) {val \Nval};
+  \node[anchor=north, font=\scriptsize] at (39,-9) {test \Ntest};
+  \node[anchor=north, font=\scriptsize, plum] at (46,-15) {unseen \Nood};
+\end{tikzpicture}\par
+\g{\small the \Nall\ maps ready when I froze the run (of 540)}\par\bigskip
+\bigt{error = typical wind mistake}\par
+\g{\small root-mean-square of the horizontal wind, $\div$ reference speed, all 4 heights, outside buildings}
+\end{column}
+\begin{column}{0.48\textwidth}
+\bigt{the baseline to beat}\par
+\g{\small ignore the buildings: a smooth wind that only slows near the ground}\par
+\small \Base\ on test maps, \BaseOod\ on unseen kinds\par\bigskip
+\bigt{how to read 0.07}\par
+\small $\sim$0.7 m/s wrong in a 10 m/s wind\par
+\g{\small for scale: Fausto's CFD vs the wind tunnel was $\sim$4 \% at drone heights (his 2)}
+\end{column}
+\end{columns}
+\bottom{every number on the next slides is on maps the network never saw}{}
+\note{%
+\textbf{Say:} ``Before the results, how I score them, so the numbers mean something.''\par\medskip
+\textbf{The split:} I froze the training when \Nall\ of the 540 CFD runs were done: \Ntrain\ train, \Nval\ validation (to pick when to stop), \Ntest\ test and \Nood\ of the unseen kinds. Test and unseen maps were never used for any choice.\par\medskip
+\textbf{The error:} RMSE of the horizontal wind divided by the reference speed, over the 4 heights, skipping cells inside buildings. 0.07 means about 0.7 m/s wrong in a 10 m/s wind.\par\medskip
+\textbf{The baseline} is what you would do without CFD: a forecast-like wind that ignores the buildings. Anything useful has to beat \Base.\par\medskip
+\textbf{Careful with the tunnel comparison:} it's a different place and setup (HafenCity), so it only gives a feel for scale, not a ranking.}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge[teal]{5}Error falls with size, levels off at $\sim$2 M}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\begin{tikzpicture}
+\begin{axis}[width=8.4cm, height=5.6cm, xmode=log, xmin=0.09, xmax=6, ymin=0, ymax=0.25,
+  axis lines=left, axis line style={grey, line width=0.6pt}, tick style={grey}, tick label style={font=\scriptsize, text=grey},
+  xtick={0.1,0.5,1,2,4.4}, xticklabels={0.1,0.5,1,2,4.4}, ytick={0,0.05,0.1,0.15,0.2,0.25},
+  yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+  xlabel={\scriptsize\color{grey} parameters (millions)}, ylabel={\scriptsize\color{grey} error / reference wind}, ylabel style={yshift=-2mm}]
+  \addplot[grey, dashed, line width=0.7pt, domain=0.09:6, samples=2] {\Base};
+  \addplot[teal, line width=1.4pt, mark=*, mark options={solid, fill=teal}] coordinates {(0.12,0.126) (0.49,0.093) (1.1,0.081) (2.0,\Test) (4.4,0.066)};
+  \addplot[plum, line width=1.4pt, mark=*, mark options={solid, fill=plum}] coordinates {(0.12,0.159) (0.49,0.109) (1.1,0.096) (2.0,\Ood) (4.4,0.076)};
+  \addplot[only marks, mark=x, mark size=4pt, teal, line width=1.4pt] coordinates {(1.8,\NsTest)};
+  \node[grey, font=\scriptsize, anchor=south west] at (axis cs:0.1,\Base) {ignore the buildings};
+  \node[teal, font=\scriptsize, anchor=north west] at (axis cs:0.11,0.115) {test maps};
+  \node[plum, font=\scriptsize, anchor=south west] at (axis cs:0.13,0.162) {unseen kinds};
+  \node[teal, font=\scriptsize, anchor=west] at (axis cs:0.5,0.045) {$\times$ = no skips (test)};
+  \draw[sk, ink] (axis cs:2.0,0.078) ellipse (2.6mm and 5.5mm);
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.42\textwidth}
+\vspace{4mm}
+\bigt{chosen: 2 M parameters}\par
+\small \Test\ on test, \Ood\ on unseen kinds\par\medskip
+\bigt{a third of the baseline}\par
+\g{\small \Base\ if you ignore the buildings}\par\medskip
+\bigt{unseen kinds: $\sim$20 \% worse}\par
+\g{\small it carries over to layouts it never saw}\par\medskip
+\bigt{4.4 M buys only 0.005}\par
+\g{\small not worth twice the size}
+\end{column}
+\end{columns}
+\bottom{the curve flattens: more data will help more than a bigger network}{}
+\note{%
+\textbf{Say:} ``Stefano asked both teams for error versus size. Here it is: five sizes from 0.1 to 4.4 million parameters.''\par\medskip
+\textbf{Three things to point at:}
+\begin{itemize}
+\item the plateau after 2 M: doubling the size gains 0.005;
+\item the plum line (unseen kinds) stays close to teal: about 20 \% worse, so it is not just memorising layouts;
+\item the cross: no skips costs \NsWorse\,\% (previous slide).
+\end{itemize}
+\textbf{The conclusion:} a flat curve plus a gap between training and test error means the network is limited by data, not by size. That's why the next slide is about data.\par\medskip
+\textbf{Same size as the radio team's model} ($\sim$2 M), which keeps the two networks comparable.}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge[teal]{5}On a layout it never saw}
+\begin{tikzpicture}
+  \node[anchor=north west, inner sep=0] (img) at (0,0) {\includegraphics[width=0.9\textwidth]{prediction.png}};
+  \draw[sk, plum, line width=1.3pt] ($(img.north west)!0.845!(img.north east) + (0,-1.55)$) ellipse (6mm and 4mm);
+  \draw[sk, plum, line width=1.3pt] ($(img.north west)!0.975!(img.north east) + (0,-0.55)$) ellipse (3mm and 4mm);
+\end{tikzpicture}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}\small
+{\color{teal}right:} the calm wakes behind each row, and the jets through the gaps
+\end{column}
+\begin{column}{0.48\textwidth}\small
+{\color{plum}wrong:} along the walls and at the far end of the wakes
+\end{column}
+\end{columns}
+\bottom{the median case, not the best: \PredTile, an unseen kind}{\g{\small difference: light = small, dark = large (0.4 of the wind speed)}}
+\note{%
+\textbf{Say:} ``This is a canyon tile, a kind it never trained on, at 15 m. I picked the median case on purpose, not the best one.''\par\medskip
+\textbf{Walk through left to right:} CFD, network, difference. The wakes behind each row and the jets through the gaps are in the right place and the right strength.\par\medskip
+\textbf{Where it's wrong:} right against the walls, and where the wakes end. Both are sharp changes, which a network trained on a few hundred maps smooths out.\par\medskip
+\textbf{Why 15 m matters:} that's where Fausto's 6 shows the wind matters most, so this is the honest place to show it.}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge[teal]{5}Is 540 enough? More helps, slowly}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\begin{tikzpicture}
+\begin{axis}[width=8.4cm, height=5.6cm, xmode=log, xmin=15, xmax=450, ymin=0, ymax=0.25,
+  axis lines=left, axis line style={grey, line width=0.6pt}, tick style={grey}, tick label style={font=\scriptsize, text=grey},
+  xtick={20,40,80,160,360}, xticklabels={20,40,80,160,360}, ytick={0,0.05,0.1,0.15,0.2,0.25},
+  yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+  xlabel={\scriptsize\color{grey} training maps}, ylabel={\scriptsize\color{grey} error / reference wind}, ylabel style={yshift=-2mm}]
+  \addplot[grey, dashed, line width=0.7pt, domain=15:450, samples=2] {0.203};
+  \addplot[teal, dotted, line width=1.2pt, domain=20:360, samples=30] {0.102*(x/20)^(-0.16)};
+  \addplot[teal, line width=1.4pt, mark=*, mark options={solid, fill=teal}] coordinates {(20,\DsTwenty) (40,0.093) (80,\DsEighty)};
+  \addplot[plum, line width=1.4pt, mark=*, mark options={solid, fill=plum}] coordinates {(20,0.120) (40,0.118) (80,0.101)};
+  \draw[grey, dashed] (axis cs:360,0) -- (axis cs:360,0.17);
+  \node[grey, font=\scriptsize, anchor=south] at (axis cs:300,0.17) {all 360};
+  \draw[teal, line width=1pt] (axis cs:360,0.064) circle (1.6mm);
+  \node[teal, font=\scriptsize, anchor=north] at (axis cs:200,0.045) {$\sim$0.06?};
+  \node[grey, font=\scriptsize, anchor=south west] at (axis cs:16,0.203) {ignore the buildings};
+  \node[plum, font=\scriptsize, anchor=south west] at (axis cs:20,0.125) {unseen kinds};
+  \node[teal, font=\scriptsize, anchor=north west] at (axis cs:20,0.095) {test maps};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.42\textwidth}
+\vspace{4mm}
+\bigt{20 maps halve the error}\par
+\g{\small \DsTwenty\ vs 0.20 when ignoring the buildings}\par\medskip
+\bigt{all 360: $\sim$0.06 expected}\par
+\g{\small rough: a line through 3 points}\par\medskip
+\bigt{more tiles are cheap}\par
+\g{\small the radio team's $\sim$1 620 regenerate exactly; their CFD is $\sim$two more laptop days (Fausto's 3)}
+\end{column}
+\end{columns}
+\bottom{540 is enough for a useful network; more maps polish it}{\gap{this network saw \Ntrain\ maps, not all 360. Retrain on all of them ($\sim$30 min)}}
+\note{%
+\textbf{Say:} ``Same network, trained on 20, 40 and 80 maps, same number of training steps.''\par\medskip
+\textbf{Reading it:} \DsTwenty\ $\to$ 0.093 $\to$ \DsEighty. Even 20 maps halve the baseline error. Each doubling helps a little: the dotted line (error $\propto$ maps$^{-0.16}$) gives about 0.06 at 360, but that's three points, so call it a rough guess.\par\medskip
+\textbf{What it means for the plan:} 540 is enough for a network the planner can use now. More data (all $\sim$1 620 radio tiles, or the 3 other wind directions as extra examples) would polish it, not change it. Decide from this curve once the 1 m data exists.\par\medskip
+\textbf{Gap to admit:} the results so far use \Ntrain\ training maps; retraining on all 360 is about 30 minutes and should come before anything is handed to the planner.}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{Where my test meets Fausto's planner}
+\vspace{2mm}
+\g{\small Fausto's 6: energy difference, real CFD wind vs a uniform forecast-like wind}\par\vspace{3mm}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \foreach \h/\v/\w/\i in {15 m/3/10.7/0, 30 m/1.8/7.7/1, 45 m/0.5/0/2, 60 m/0.2/0/3} {
+    \pgfmathsetmacro{\y}{-\i*10}
+    \node[anchor=west, font=\fontsize{11.5}{13}\selectfont] at (0,\y) {\h};
+    \fill[grey] (16,\y-2) rectangle ++(\v*6,4);
+    \node[anchor=west, grey, font=\small] at (17+\v*6,\y) {\v\,\%};
+    \ifdim\w pt>0pt \node[anchor=west, grey, font=\scriptsize] at (30+\v*6,\y) {worst tenth \w\,\%}; \fi
+  }
+  \draw[sk, plum, line width=1.1pt] (35,0) ellipse (38 and 5);
+  \draw[arr, plum] (74,0) -- (80,0);
+  \node[anchor=west, plum, font=\fontsize{10}{12}\selectfont] at (81,0) {my 5: the network is weakest here};
+  \draw[arr, teal] (74,-10) -- (80,-10);
+  \node[anchor=west, teal, font=\fontsize{10}{12}\selectfont] at (81,-10) {less wrong, and wind still matters};
+  \node[anchor=west, grey, font=\scriptsize, align=left] at (81,-25) {above 45 m the city barely changes the wind:\\a forecast is enough, the network adds little};
+\end{tikzpicture}
+\bottom{at 30 m, Fausto's version-1 height, the two parts line up}{\gap{the error per height isn't measured yet, only seen on the maps}}
+\note{%
+\textbf{Say:} ``Fausto showed where the wind matters. My test shows where the network is weakest. They point at the same place: low down.''\par\medskip
+\textbf{The tension:} at 15 m the wind matters most (3 \%, up to 10.7 \%) and buildings block 15 \% of the level. That's also where the network is least accurate (walls, wakes).\par\medskip
+\textbf{Why 30 m works for version 1:} the wind still matters (1.8 \%, up to 7.7 \%), buildings block only about 4 \%, the radio maps exist there, and the network's error is lower.\par\medskip
+\textbf{If the drones stay at 45 m or higher:} a forecast plus the energy model is enough. The 1 m CFD run on the cluster and the network would add little. That's why the flight height is the first question.\par\medskip
+\textbf{Next measurement:} error per height (cheap, from the saved test predictions).}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{\badge{?}Questions: my proposal, your opinion}
+\vspace{1mm}
+\bigt{Which layer does the RL read?}\par
+\hspace{4mm}\hl{the wind output, coarsened to 16 $\times$ 16 (Fausto's plan); keep the skips}\par
+\hspace{4mm}\g{\scriptsize the no-skip summary is \NsWorse\,\% less accurate: compare it in January}\par
+\hspace{4mm}{\small\color{teal}Stefano, OK?}\par\medskip
+\bigt{Retrain on everything now?}\par
+\hspace{4mm}\hl{yes: all 360 maps at 2 m ($\sim$30 min); the 1 m data swaps in later, same code}\par
+\hspace{4mm}\g{\scriptsize the \Ntrain-map network already beats ignoring the buildings by 3 $\times$}\par
+\hspace{4mm}{\small\color{teal}Agree?}\par\medskip
+\bigt{Same tiles as the radio team?}\par
+\hspace{4mm}\hl{compare scene\_hash fingerprints on 10 Dec, the day we get access}\par
+\hspace{4mm}\g{\scriptsize seconds to run; if one differs, regenerate it with their seed and commit}\par
+\hspace{4mm}{\small\color{teal}Radio team: seed 2026 and this code version?}
+\note{%
+\textbf{Ask each one and wait for an answer;} write the decisions down.\par\medskip
+\textbf{1. Layer:} if Stefano insists on an embedding now, offer both: the skip U-Net predicts the wind (for costs and no-go areas), the no-skip twin gives the 4 096-number summary. Even simpler: the RL may not need a summary at all, just the wind in the cells it is about to fly through.\par\medskip
+\textbf{2. Retrain:} cheap, and it removes the ``only \Ntrain\ maps'' caveat before anything goes to the planner. The 1 m data uses the same code; only the input folder changes.\par\medskip
+\textbf{3. Tiles:} the only thing that can break ``same world for radio and wind''. Asking now costs nothing.\par\medskip
+\textbf{After the meeting:} retrain, measure error per height, check the hashes.}
+\end{frame}
+
+\end{document}
