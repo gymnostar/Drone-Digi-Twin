@@ -1,2 +1,0 @@
-Excalifont-Regular.ttf: Excalifont by Excalidraw, SIL Open Font License 1.1 (https://openfontlicense.org).
-Converted from the Latin subset shipped in @excalidraw/excalidraw 0.18.0 (woff2 -> ttf, unchanged glyphs).
