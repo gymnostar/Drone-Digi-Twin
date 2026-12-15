@@ -45,9 +45,9 @@ def shadow_loss(tile, altitude, positions=None):
     return line_of_sight(tile, altitude, positions, SHADOW_DB)
 
 
-def ray_traced(tile, altitude):
+def ray_traced(tile, altitude, split='test'):
     """The radio group's own maps: only 3 of the 24 candidates of each tile."""
-    return tiles.traced(tile.name, altitude)
+    return tiles.traced(tile.name, altitude, split)
 
 
 def log_law(tile, altitude, direction, u_ref=U_REF):
@@ -59,9 +59,13 @@ def log_law(tile, altitude, direction, u_ref=U_REF):
     return w
 
 
+def cfd_file(name, direction, folder=CFD_DIR, prefix='ds_'):
+    return Path(folder) / f'{prefix}{name}_r{direction}.npz'
+
+
 def cfd(tile, altitude, direction, u_ref=U_REF, folder=CFD_DIR, prefix='ds_'):
     """Henry's CFD wind of one tile (windtiles/extract.py), u / U_ref scaled to u_ref. Not on every machine."""
-    with np.load(Path(folder) / f'{prefix}{tile.name}_r{direction}.npz') as d:
+    with np.load(cfd_file(tile.name, direction, folder, prefix)) as d:
         plane = int(np.flatnonzero(d['planes_m'] == altitude)[0])
         return d['wind'][plane].astype(float) * u_ref
 

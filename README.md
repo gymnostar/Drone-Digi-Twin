@@ -137,7 +137,7 @@ The current direction: wind on the radio group's 128 m city tiles, a network tha
 ```
 
 - `mission.py`: the rules as named constants (our assumptions, easy to change), the legal airspace and the score.
-- `fields.py`: the radio and wind maps, each behind one function. Both are stand-ins for now: line of sight for the radio, one uniform wind per altitude. Once the CFD wind is in `windtiles/data/wind/`, `--wind cfd --prefix dev_ --plan-wind log_law` plans on the forecast and flies in the CFD wind.
+- `fields.py`: the radio and wind maps, each behind one function. Both are stand-ins for now: line of sight for the radio, one uniform wind per altitude. Once the CFD wind is in `windtiles/data/wind/`, `--wind cfd --prefix dev_ --plan-wind log_law` plans on the forecast and flies in the CFD wind, on the tiles that have a file (add `--split ood` for the held-out city types and `--out <folder>` to save).
 - `planners.py`: lawnmower, greedy, integer program and energy search.
 - `tiles.py`: downloads the radio group's tiles and ray-traced maps.
 

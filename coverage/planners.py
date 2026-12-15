@@ -29,13 +29,14 @@ NEAR_LAUNCH = 1e-3               # tie-break of the integer program: prefer wayp
 
 class Problem:
     """One tile and altitude, and `heard_map` (n, 128, 128) bool: where each source is heard. sites = node indices where a waypoint may sit; hears[k, i] = source k is heard
-    at site i; T = valid measurement triangles between sites; targets = sources that the sites can localise at all."""
+    at site i; T = valid measurement triangles between sites; targets = sources that the sites can localise at all.
+    `reachable` (Belief.reachable) keeps only the nodes the drone can fly to and back from in the wind."""
 
-    def __init__(self, airspace, heard_map):
+    def __init__(self, airspace, heard_map, reachable=None):
         self.air = airspace
         on_grid = (airspace.ij % WAYPOINT_EVERY == 0).all(1)
         x, y = airspace.xyz[:, 0], airspace.xyz[:, 1]
-        self.sites = np.flatnonzero(on_grid)
+        self.sites = np.flatnonzero(on_grid if reachable is None else on_grid & reachable)
         self.hears = heard_map[:, tiles.cell(y), tiles.cell(x)][:, self.sites]
         self.T = triples(airspace.xyz[self.sites, :2])
         self.far = self.T.any(2)                               # pairs that can be part of a valid triangle
@@ -72,6 +73,8 @@ class Belief:
         graph[airspace.src[ok], airspace.dst[ok]] = edge[ok]
         self.per_metre = float(np.median(edge[ok] / airspace.length[ok]))         # typical cost of one metre
         self.cost, self.before = dijkstra(graph, return_predecessors=True)        # between all nodes
+        # a strong local headwind can close an edge in one direction; between reachable nodes there is always a route
+        self.reachable = np.isfinite(self.cost[airspace.launch]) & np.isfinite(self.cost[:, airspace.launch])
 
     def route(self, a, b):
         path = [b]
@@ -99,7 +102,7 @@ def lawnmower(belief, along):
     across, pos = (0, 1) if along == 'x' else (1, 0)
     order = []
     for n, lane in enumerate(range(LANE_EVERY // 2, air.ij.max() + 1, LANE_EVERY)):
-        nodes = np.flatnonzero(air.ij[:, across] == lane)
+        nodes = np.flatnonzero((air.ij[:, across] == lane) & belief.reachable)
         nodes = nodes[np.argsort(air.ij[nodes, pos])]
         if not len(nodes):
             continue
@@ -176,6 +179,8 @@ def smallest_cover(problem, belief, rng):
     The spread rule does not fit a plain set cover, so it enters as cuts. Solve; for each source still not localisable,
     grow the chosen sites that hear it into a largest possible set that still fails; every valid answer must contain a
     site outside that set. Add that as a constraint and solve again. When nothing fails, the answer is optimal."""
+    if not len(problem.targets):
+        return [], True
     n = len(problem.sites)
     launch = belief.air.launch
     trip = belief.cost[launch, problem.sites] + belief.cost[problem.sites, launch]

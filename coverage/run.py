@@ -1,15 +1,18 @@
 """Run the planner ladder on the radio group's test tiles, and write results/summary.json and results/ladder.png.
 
     .venv/bin/python coverage/run.py               # all 135 test tiles at 15 and 30 m (a few minutes, 4 processes)
-    .venv/bin/python coverage/run.py --tiles 5     # pilot, writes nothing unless --out is given
+    .venv/bin/python coverage/run.py --tiles 5     # pilot
+    .venv/bin/python coverage/run.py --split ood   # the held-out city types
     .venv/bin/python coverage/run.py --plot        # only redraw the figure (example tile recomputed)
 
+Only the first command writes to results/; any other run saves nothing unless --out is given.
 The first run downloads the tiles (about 125 MB) to coverage/data/.
 
 Two scenarios, both with all 24 candidate sources: `main` is a 1 mW transmitter (heard down to -84 dB), `easy` a 100 mW
 one (-104 dB). Each uses the stand-in radio map that agrees best with the ray-traced maps at that limit. --heard-db and
 --radio run one scenario of your own instead. Each tile gets one wind direction, taken in turn from the four. The planners know the true wind unless --plan-wind says otherwise: once Henry's files are in
-windtiles/data/wind, `--wind cfd --prefix dev_ --plan-wind log_law` plans on a forecast and flies in the CFD wind.
+windtiles/data/wind, `--wind cfd --prefix dev_ --plan-wind log_law` plans on a forecast and flies in the CFD wind,
+on the tiles of the split that have a file.
 Radio check: only the 3 ray-traced stations. The strongest planner plans once on the ray-traced maps and once on each
 stand-in; all flights are scored on the ray-traced maps.
 """
@@ -43,11 +46,11 @@ SCENARIOS = {'main': (mission.HEARD_DB, 'line_of_sight'), 'easy': (-104.0, 'shad
 
 def plan_all(air, hears, wind):
     """Plans of the whole ladder: {name: (belief, order, seconds, extra)}. The planners know `wind`."""
-    problem = planners.Problem(air, hears)
     start = time.perf_counter()
     blind = planners.Belief(air)
     aware = planners.Belief(air, wind)
     shared = (time.perf_counter() - start) / 2
+    problem = planners.Problem(air, hears, aware.reachable)              # same sites and targets for every planner but the lawnmowers
     out = {}
 
     def add(name, belief, make):
@@ -83,16 +86,16 @@ def make_wind(name, prefix, tile, altitude, direction):
     return fields.WindMap(fields.WINDS[name](tile, altitude, direction, **extra))
 
 
-def case(job, wind_name, plan_name, prefix):
+def case(job, wind_name, plan_name, prefix, split='test'):
     """Everything about one tile at one altitude in one scenario; None if no source can be localised there."""
     scenario, (limit, radio), name, altitude, direction = job
     tile = tiles.load(name)
     air = mission.Airspace(tile, altitude)
     wind, known = (make_wind(n, prefix, tile, altitude, direction) for n in (wind_name, plan_name))
     hears = mission.heard(fields.RADIOS[radio](tile, altitude)[1], limit)
-    if not len(planners.Problem(air, hears).targets):
-        return None
     problem, plans = plan_all(air, hears, known)
+    if not len(problem.targets):
+        return None
     x, y = tiles.cell(air.xyz[:, 0]), tiles.cell(air.xyz[:, 1])
     possible = sum(mission.localisable(air.xyz[h, :2]) for h in hears[:, y, x])
     row = dict(scenario=scenario, tile=name, altitude=altitude, direction=direction, legal=float(air.legal.mean()), sources=len(hears),
@@ -105,20 +108,26 @@ def case(job, wind_name, plan_name, prefix):
         row['planners'][key] = dict(result, complete=complete, stops=len(order), plan_s=seconds, **extra)
 
     # radio check on the 3 ray-traced stations
-    stations, traced = fields.ray_traced(tile, altitude)
+    stations, traced = fields.ray_traced(tile, altitude, split)
     traced = mission.heard(traced, limit)
     believed = {name: mission.heard(make(tile, altitude, stations)[1], limit) for name, make in fields.RADIOS.items()}
     row['radio'] = {k: agreement(g, traced, air.legal) for k, g in believed.items()}
     row['radio']['flights'] = {}
     belief = planners.Belief(air, known)
     for key, g in dict(traced=traced, **believed).items():
-        p = planners.Problem(air, g)
+        p = planners.Problem(air, g, belief.reachable)
         order = planners.energy_search(p, belief, planners.cover_tour(p, belief)[0])
         row['radio']['flights'][key] = dict(mission.score(*planners.build(belief, order), traced, wind)) if len(order) else None
     return row
 
 
+def share(part, whole):
+    return round(part / whole, 4) if whole else None
+
+
 def spread(values):
+    if not len(values):
+        return None
     v = np.asarray(values, float)
     return dict(mean=round(float(v.mean()), 4), median=round(float(np.median(v)), 4),
                 p10=round(float(np.percentile(v, 10)), 4), p90=round(float(np.percentile(v, 90)), 4))
@@ -147,10 +156,10 @@ def summarise(rows):
         radio = {}
         for kind in fields.RADIOS:
             n = {k: sum(r['radio'][kind][k] for r in rs) for k in ('cells', 'same', 'standin', 'traced', 'both')}
-            radio[kind] = {k: round(v, 4) for k, v in dict(
-                same=n['same'] / n['cells'], heard_standin=n['standin'] / n['cells'],
-                heard_traced=n['traced'] / n['cells'], standin_heard_is_right=n['both'] / n['standin'],
-                traced_heard_is_found=n['both'] / n['traced']).items()}
+            radio[kind] = dict(
+                same=share(n['same'], n['cells']), heard_standin=share(n['standin'], n['cells']),
+                heard_traced=share(n['traced'], n['cells']), standin_heard_is_right=share(n['both'], n['standin']),
+                traced_heard_is_found=share(n['both'], n['traced']))
         flights = [r['radio']['flights'] for r in rs]                    # None = that map gave no plan at all
         for k in flights[0]:
             both = [f for f in flights if f[k] and f['traced']]
@@ -172,7 +181,7 @@ def settings(a, scenarios):
                  planners=['WAYPOINT_EVERY', 'LANE_EVERY', 'EXACT_TOUR_MAX', 'SEARCH_ROUNDS'], fields=['SHADOW_DB', 'U_REF', 'Z_REF', 'Z0'])
     modules = dict(mission=mission, planners=planners, fields=fields)
     rules = {n: getattr(modules[m], n) for m, ns in names.items() for n in ns}
-    return dict(rules, split='test', dataset_revision=tiles.REVISION, scenarios={k: dict(heard_db=v[0], radio=v[1]) for k, v in scenarios.items()}, wind=a.wind, planned_wind=a.plan_wind, wind_prefix=a.prefix,
+    return dict(rules, split=a.split, dataset_revision=tiles.REVISION, scenarios={k: dict(heard_db=v[0], radio=v[1]) for k, v in scenarios.items()}, wind=a.wind, planned_wind=a.plan_wind, wind_prefix=a.prefix,
                 note='line_of_sight, shadow_loss and log_law are stand-ins, not simulated maps')
 
 
@@ -242,6 +251,7 @@ def plot(summary, path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--tiles', type=int, help='only the first N tiles, taken evenly over the split')
+    ap.add_argument('--split', choices=('test', 'ood', 'val'), default='test', help='ood = the city types held out of training')
     ap.add_argument('--altitudes', type=float, nargs='+', default=list(mission.ALTITUDES))
     ap.add_argument('--heard-db', type=float, help='weakest path gain that is heard, dB (one scenario of your own)')
     ap.add_argument('--radio', choices=fields.RADIOS, help='stand-in radio map of that scenario')
@@ -256,12 +266,19 @@ def main():
     scenarios = SCENARIOS
     if a.heard_db is not None or a.radio:
         scenarios = {'custom': (mission.HEARD_DB if a.heard_db is None else a.heard_db, a.radio or 'line_of_sight')}
-    out = a.out or (OUT if a.plot or not a.tiles else None)
+    published = (a.split, a.wind, a.plan_wind, a.altitudes) == ('test', 'log_law', 'log_law', list(mission.ALTITUDES))
+    published = published and scenarios is SCENARIOS and not a.tiles
+    out = a.out or (OUT if a.plot or published else None)               # any other run must not replace the published results
     if a.plot:
         plot(json.loads((out / 'summary.json').read_text()), out / 'ladder.png')
         return
 
-    names = tiles.names('test')
+    names = tiles.names(a.split)
+    if 'cfd' in (a.wind, a.plan_wind):                                   # only part of the tiles has been simulated
+        every, names = names, [n for n in names if fields.cfd_file(n, 0, prefix=a.prefix).exists()]
+        if not names:
+            raise SystemExit(f'No CFD wind for the {a.split} tiles: expected files like {fields.cfd_file(every[0], 0, prefix=a.prefix)}')
+        print(f'CFD wind found for {len(names)} of {len(every)} {a.split} tiles')
     if a.tiles:
         names = [names[i] for i in np.linspace(0, len(names) - 1, a.tiles).round().astype(int)]
     # Henry's development wind set has one direction only, so CFD runs use direction 0 everywhere
@@ -269,7 +286,7 @@ def main():
             for s, rule in scenarios.items() for h in a.altitudes for i, n in enumerate(names)]
     start = time.time()
     with ProcessPoolExecutor(a.jobs) as pool:
-        rows = [r for r in pool.map(partial(case, wind_name=a.wind, plan_name=a.plan_wind, prefix=a.prefix), jobs) if r]
+        rows = [r for r in pool.map(partial(case, wind_name=a.wind, plan_name=a.plan_wind, prefix=a.prefix, split=a.split), jobs) if r]
     summary = dict(settings=settings(a, scenarios), run_s=round(time.time() - start, 1),
                    skipped_without_targets=len(jobs) - len(rows), example_tile=names[0], results={s: summarise([r for r in rows if r['scenario'] == s]) for s in scenarios},
                    cases=[dict(scenario=r['scenario'], tile=r['tile'], altitude=r['altitude'], direction=r['direction'], targets=r['targets'],

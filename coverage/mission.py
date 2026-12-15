@@ -126,7 +126,8 @@ class Airspace:
 
 def listen(path, hears):
     """Measurement points along the path (M, 2) and which sources are heard at each, (n, M) bool. hears: (n, 128, 128)."""
-    pts = np.concatenate([segment_samples(a, b, LISTEN_STEP) for a, b in zip(path[:-1], path[1:])])[:, :2]
+    legs = [segment_samples(a, b, LISTEN_STEP) for a, b in zip(path[:-1], path[1:])]
+    pts = np.concatenate(legs or [path])[:, :2]                          # no legs: the drone stayed at the launch point
     return pts, hears[:, tiles.cell(pts[:, 1]), tiles.cell(pts[:, 0])]
 
 
@@ -135,6 +136,9 @@ def score(path, speeds, hears, wind):
     needs more airspeed than the drone has (amendment 1 of scenes/planner); `over_airspeed` says whether it had to."""
     pts, h = listen(path, hears)
     ok = np.array([localisable(pts[row]) for row in h])                  # one per source
+    if len(path) < 2:
+        return dict(ok=ok, localised=int(ok.sum()), energy_J=0.0, time_s=0.0, length_m=0.0, soc=1.0,
+                    battery_ok=True, flyable=True, over_airspeed=False)
     strict = flight.fly(path, speeds, wind, None, None, DRONE)
     f = flight.fly(path, speeds, wind, None, None, DRONE, saturate=True)
     soc, _, battery_ok = flight.battery_check(f['power'], f['dt'], PACK)

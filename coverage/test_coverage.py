@@ -8,6 +8,7 @@ import numpy as np
 import fields
 import mission
 import planners
+import run
 import tiles
 
 
@@ -86,6 +87,44 @@ class Maps(unittest.TestCase):
         np.testing.assert_allclose(w[5, 9], (4.0, -2.0, 0.8), rtol=1e-6)
         point = np.array([[9 - 63.5, 5 - 63.5, 30.0]])
         np.testing.assert_allclose(fields.WindMap(w).velocity(point)[0][0], w[5, 9])
+
+
+class Edges(unittest.TestCase):
+    def test_wind_too_strong_to_fly_back(self):
+        """A street where the headwind is stronger than the drone: planners that know it stay out, and none crashes or hangs."""
+        tile = city()
+        air = mission.Airspace(tile, 15.0)
+        hears = mission.heard(fields.line_of_sight(tile, 15.0)[1])
+        field = fields.log_law(tile, 15.0, 0)
+        field[:, 84:] = (21.0, 0.0, 0.0)                                                   # faster than the drone can fly
+        wind = fields.WindMap(field)
+        problem, plans = run.plan_all(air, hears, wind)
+        reachable = plans['energy_search'][0].reachable
+        self.assertTrue(0 < reachable.sum() < len(reachable))
+        self.assertLess(air.xyz[problem.sites, 0].max(), 24)
+        self.assertGreater(len(problem.targets), 0)
+        for name, (belief, order, *_) in plans.items():
+            flown = mission.score(*planners.build(belief, order), hears, wind)
+            if belief.wind is not None:
+                self.assertTrue(flown['flyable'], name)
+            if 'lawnmower' not in name:
+                self.assertTrue(flown['ok'][problem.targets].all(), name)
+
+        field[:] = (21.0, 0.0, 0.0)                                                        # nowhere to go at all
+        problem, plans = run.plan_all(air, hears, fields.WindMap(field))
+        self.assertEqual(len(problem.targets), 0)
+        self.assertEqual(len(plans['energy_search'][1]), 0)
+
+    def test_flight_that_never_leaves_the_launch_point(self):
+        tile = city()
+        air = mission.Airspace(tile, 15.0)
+        hears = mission.heard(fields.line_of_sight(tile, 15.0)[1])
+        flown = mission.score(*planners.build(planners.Belief(air), []), hears, fields.WindMap(fields.log_law(tile, 15.0, 0)))
+        self.assertEqual((flown['localised'], flown['energy_J'], flown['length_m']), (0, 0.0, 0.0))
+
+    def test_empty_radio_check(self):
+        self.assertIsNone(run.spread([]))
+        self.assertIsNone(run.share(0, 0))
 
 
 class Planners(unittest.TestCase):

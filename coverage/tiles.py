@@ -43,11 +43,13 @@ class Tile:
     surface: np.ndarray      # (128, 128) terrain + buildings, m
     building: np.ndarray     # (128, 128) bool, True where a building stands
     sources: np.ndarray      # (24, 3) candidate transmitter positions x, y, z, m
+    terrain: np.ndarray = None   # (128, 128) ground without buildings, m; Henry's wind network needs it
 
 
 def load(name):
     with np.load(fetch(f'scenes/{name}/height_map.npz')) as h, np.load(fetch(f'scenes/{name}/sources.npz')) as s:
-        return Tile(name, h['surface'].astype(float), h['occupancy'].astype(bool), s['positions'].astype(float))
+        return Tile(name, h['surface'].astype(float), h['occupancy'].astype(bool), s['positions'].astype(float),
+                    h['terrain'].astype(float))
 
 
 @lru_cache(maxsize=1)
