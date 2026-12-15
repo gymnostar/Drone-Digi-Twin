@@ -125,3 +125,22 @@ The current direction: wind on the radio group's 128 m city tiles, a network tha
 - [windtiles/DECISIONS.md](windtiles/DECISIONS.md): every choice with its evidence.
 - [rl/](rl/headroom.py): first coverage probe for the mission planner.
 - The tiles, wind data and trained models are generated and not tracked (`windtiles/data/`).
+
+## Coverage baseline planners
+
+`coverage/` holds the classical planners that a reinforcement-learning planner has to beat. The drone takes off from a corner of a 128 m tile, flies over the streets at 15 or 30 m, and lands where it started. On the way it must make each of the 24 candidate radio sources localisable (heard from 3 points at least 20 m apart and not on one line) for as little energy as possible.
+
+```bash
+.venv/bin/python coverage/run.py --tiles 5     # quick check, about 15 s (the first run downloads 125 MB)
+.venv/bin/python coverage/run.py               # all 135 test tiles, 6 minutes on 4 cores
+.venv/bin/python -m unittest discover -s coverage
+```
+
+- `mission.py`: the rules as named constants (our assumptions, easy to change), the legal airspace and the score.
+- `fields.py`: the radio and wind maps, each behind one function. Both are stand-ins for now: line of sight for the radio, one uniform wind per altitude. Once the CFD wind is in `windtiles/data/wind/`, `--wind cfd --prefix dev_ --plan-wind log_law` plans on the forecast and flies in the CFD wind, on the tiles that have a file (add `--split ood` for the held-out city types and `--out <folder>` to save).
+- `planners.py`: lawnmower, greedy, integer program and energy search.
+- `tiles.py`: downloads the radio group's tiles and ray-traced maps.
+
+The energy search is the number to beat: a median flight of 4.3 kJ at 15 m and 3.6 kJ at 30 m. Greedy needs about a third more, and a lawnmower sweep 3.4 to 4.3 times as much. The figure shows the main case, a 1 mW transmitter (heard down to −84 dB path gain). [summary.json](coverage/results/summary.json) also holds an easier one, 100 mW (−104 dB). Because the wind is uniform, these results say nothing about what a wind map saves.
+
+![Sources localised and energy of each planner, and one example tile](coverage/results/ladder.png)

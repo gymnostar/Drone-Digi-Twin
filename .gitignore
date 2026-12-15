@@ -55,3 +55,6 @@ __pycache__/
 # Wind-tile dataset: generated, too large for git (rebuild with windtiles/get_tiles.sh)
 /windtiles/external/
 /windtiles/data/
+
+# Coverage planners: downloaded tiles and radio maps (fetched on first use)
+/coverage/data/
