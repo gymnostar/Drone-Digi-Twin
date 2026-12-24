@@ -3,19 +3,20 @@
     .venv/bin/python coverage/run.py               # all 135 test tiles at 15 and 30 m (a few minutes, 4 processes)
     .venv/bin/python coverage/run.py --tiles 5     # pilot
     .venv/bin/python coverage/run.py --split ood   # the held-out city types
+    .venv/bin/python coverage/run.py --steady      # turns and stops cost nothing
     .venv/bin/python coverage/run.py --plot        # only redraw the figure (example tile recomputed)
 
 Only the first command writes to results/; any other run saves nothing unless --out is given.
-The first run downloads the tiles (about 125 MB) to coverage/data/.
+It needs torch and scikit-image, Henry's wind files in windtiles/data/wind (see README.md), and downloads the tiles (about
+125 MB) and the network's weights to coverage/data/. `--wind log_law --radio stand_in` needs neither torch nor wind files.
 
 Two scenarios, both with all 24 candidate sources: `main` is a 1 mW transmitter (heard down to -84 dB), `easy` a 100 mW
-one (-104 dB). Each uses the stand-in radio map that agrees best with the ray-traced maps at that limit, or the map of
---radio (`network` is the radio group's neural network). --heard-db runs one scenario of your own instead. Each tile gets
-one wind direction, taken in turn from the four. The planners know the true wind unless --plan-wind says otherwise: with
-Henry's files in windtiles/data/wind, `--wind cfd --prefix dev_ --plan-wind log_law` plans on a forecast and flies in the CFD wind,
-on the tiles of the split that have a file.
+one (-104 dB). The radio maps come from the radio group's neural network; --radio stand_in takes the simple rule that
+agrees best with the ray-traced maps at each limit. --heard-db runs one scenario of your own instead. The planners know
+the true wind unless --plan-wind log_law says that they only have a forecast. The CFD wind has one direction; the uniform
+wind takes the four directions in turn. Flights slow down for turns and stops (constants in mission.py).
 Radio check: only the 3 ray-traced stations. The strongest planner plans once on the ray-traced maps and once on each
-stand-in (and on --radio); all flights are scored on the ray-traced maps.
+stand-in and on --radio; all flights are scored on the ray-traced maps.
 """
 import argparse
 import json
@@ -45,6 +46,10 @@ REFERENCE = 'energy_search'
 SCENARIOS = {'main': (mission.HEARD_DB, 'line_of_sight'), 'easy': (-104.0, 'shadow_loss')}     # heard from (dB), radio map
 
 
+def set_turn_cost(on):
+    mission.TURN_COST = on                                               # also run in every worker process
+
+
 def plan_all(air, hears, wind):
     """Plans of the whole ladder: {name: (belief, order, seconds, extra)}. The planners know `wind`."""
     start = time.perf_counter()
@@ -69,9 +74,9 @@ def plan_all(air, hears, wind):
         return order, dict(proven_fewest=bool(proven))
     add('fewest_stops', aware, cover)
     add('search_blind', blind, lambda: (planners.energy_search(problem, blind, planners.cover_tour(problem, blind)[0]), {}))
-    add('energy_search', aware, lambda: (planners.energy_search(problem, aware, out['fewest_stops'][1]), {}))
-    belief, order, seconds, extra = out['energy_search']                 # it also needs planner 4's answer as its start
-    out['energy_search'] = (belief, order, seconds + out['fewest_stops'][2] - shared, extra)
+    add('energy_search', aware, lambda: (planners.energy_search(problem, aware, out['search_blind'][1]), {}))
+    belief, order, seconds, extra = out['energy_search']                 # it starts from the wind-blind plan
+    out['energy_search'] = (belief, order, seconds + out['search_blind'][2] - shared, extra)
     return problem, out
 
 
@@ -179,7 +184,7 @@ def summarise(rows):
 
 
 def settings(a, scenarios):
-    names = dict(mission=['CLEARANCE', 'MIN_SPREAD', 'MIN_OFF_LINE', 'LISTEN_STEP', 'LAUNCH_CORNER', 'ROUTE_GRID'],
+    names = dict(mission=['CLEARANCE', 'MIN_SPREAD', 'MIN_OFF_LINE', 'LISTEN_STEP', 'LAUNCH_CORNER', 'ROUTE_GRID', 'TURN_COST', 'ACCELERATION', 'CORNER_CUT'],
                  planners=['WAYPOINT_EVERY', 'LANE_EVERY', 'EXACT_TOUR_MAX', 'SEARCH_ROUNDS'], fields=['SHADOW_DB', 'U_REF', 'Z_REF', 'Z0'])
     modules = dict(mission=mission, planners=planners, fields=fields)
     rules = {n: getattr(modules[m], n) for m, ns in names.items() for n in ns}
@@ -226,6 +231,7 @@ def plot(summary, path):
     tile = tiles.load(summary['example_tile'])
     air = mission.Airspace(tile, altitude)
     s = summary['settings']
+    set_turn_cost(s.get('TURN_COST', False))
     wind, known = (make_wind(n, s['wind_prefix'], tile, altitude, 0) for n in (s['wind'], s['planned_wind']))
     radio, limit = s['scenarios'][scenario]['radio'], s['scenarios'][scenario]['heard_db']
     hears = mission.heard(fields.RADIOS[radio](tile, altitude)[1], limit)
@@ -256,20 +262,24 @@ def main():
     ap.add_argument('--split', choices=('test', 'ood', 'val'), default='test', help='ood = the city types held out of training')
     ap.add_argument('--altitudes', type=float, nargs='+', default=list(mission.ALTITUDES))
     ap.add_argument('--heard-db', type=float, help='weakest path gain that is heard, dB (one scenario of your own)')
-    ap.add_argument('--radio', choices=fields.RADIOS, help='radio map to plan and score with (default: the stand-in of each scenario)')
-    ap.add_argument('--wind', choices=fields.WINDS, default='log_law', help='the wind the drone flies in')
+    ap.add_argument('--radio', choices=[*fields.RADIOS, 'stand_in'], default='network',
+                    help='radio map to plan and score with (stand_in: the one that suits each scenario best)')
+    ap.add_argument('--wind', choices=fields.WINDS, default='cfd', help='the wind the drone flies in')
     ap.add_argument('--plan-wind', choices=fields.WINDS, help='the wind the planners know (default: same as --wind)')
-    ap.add_argument('--prefix', default='ds_', help='file prefix of the CFD wind set')
+    ap.add_argument('--prefix', default='dev_', help='file prefix of the CFD wind set')
+    ap.add_argument('--steady', action='store_true', help='turns and stops cost nothing')
     ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--out', type=Path)
     ap.add_argument('--plot', action='store_true')
     a = ap.parse_args()
     a.plan_wind = a.plan_wind or a.wind
-    scenarios = {k: (limit, a.radio or radio) for k, (limit, radio) in SCENARIOS.items()}
+    set_turn_cost(not a.steady)
+    stand_in = a.radio == 'stand_in'
+    scenarios = {k: (limit, radio if stand_in else a.radio) for k, (limit, radio) in SCENARIOS.items()}
     if a.heard_db is not None:
-        scenarios = {'custom': (a.heard_db, a.radio or 'line_of_sight')}
-    published = (a.split, a.wind, a.plan_wind, a.altitudes) == ('test', 'log_law', 'log_law', list(mission.ALTITUDES))
-    published = published and scenarios == SCENARIOS and not a.tiles
+        scenarios = {'custom': (a.heard_db, 'line_of_sight' if stand_in else a.radio)}
+    published = all(getattr(a, k) == ap.get_default(k) for k in ('split', 'altitudes', 'heard_db', 'radio', 'wind', 'prefix', 'tiles', 'steady'))
+    published = published and a.plan_wind == a.wind
     out = a.out or (OUT if a.plot or published else None)               # any other run must not replace the published results
     if a.plot:
         plot(json.loads((out / 'summary.json').read_text()), out / 'ladder.png')
@@ -287,7 +297,7 @@ def main():
     jobs = [(s, rule, n, h, 0 if 'cfd' in (a.wind, a.plan_wind) else i % 4) 
             for s, rule in scenarios.items() for h in a.altitudes for i, n in enumerate(names)]
     start = time.time()
-    with ProcessPoolExecutor(a.jobs) as pool:
+    with ProcessPoolExecutor(a.jobs, initializer=set_turn_cost, initargs=(not a.steady,)) as pool:
         rows = [r for r in pool.map(partial(case, wind_name=a.wind, plan_name=a.plan_wind, prefix=a.prefix, split=a.split), jobs) if r]
     summary = dict(settings=settings(a, scenarios), run_s=round(time.time() - start, 1),
                    skipped_without_targets=len(jobs) - len(rows), example_tile=names[0], results={s: summarise([r for r in rows if r['scenario'] == s]) for s in scenarios},

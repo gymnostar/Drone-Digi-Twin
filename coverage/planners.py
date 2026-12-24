@@ -12,6 +12,7 @@ from scipy.sparse.csgraph import dijkstra
 
 import energy
 import flight
+import mission
 import tiles
 from mission import DRONE, triples
 
@@ -23,7 +24,9 @@ CUTS_PER_ROUND = 4               # cutting planes added per unsolved source and 
 MILP_SECONDS = 10.0              # time limit of one integer program
 SEARCH_ROUNDS = 100              # remove-and-rebuild rounds of the energy search
 SEARCH_NOISE = 0.2               # relative noise on the choices of the energy search
+TOP_SPEEDS = (6.0, 8.0, 10.0, 12.0, 15.0, 20.0)  # m/s, one is chosen per flight when turns cost energy
 FREE_STOP_M = 2.0                # m of flight added to each detour, so that stops that lie on the route stay finite
+STRAIGHTEN = flight.Model(None, None, None, DRONE, fixed_speed=1.0, kind='length')   # shortcuts by distance only
 NEAR_LAUNCH = 1e-3               # tie-break of the integer program: prefer waypoints near the launch point
 
 
@@ -75,23 +78,52 @@ class Belief:
         self.cost, self.before = dijkstra(graph, return_predecessors=True)        # between all nodes
         # a strong local headwind can close an edge in one direction; between reachable nodes there is always a route
         self.reachable = np.isfinite(self.cost[airspace.launch]) & np.isfinite(self.cost[:, airspace.launch])
+        if mission.TURN_COST:                                                     # a rough price of one more stop
+            self.cost += mission.turn_metres() * self.per_metre * (1 - np.eye(n))
+            graph[airspace.src[ok], airspace.dst[ok]] = airspace.length[ok]
+            self.shortest = dijkstra(graph, return_predecessors=True)[1]
 
-    def route(self, a, b):
+    def route(self, a, b, before=None):
+        before = self.before if before is None else before
         path = [b]
         while path[-1] != a:
-            path.append(self.before[a, path[-1]])
+            path.append(before[a, path[-1]])
         return self.air.xyz[path[::-1]]
 
 
 def build(belief, order):
     """Path points and commanded speeds for: launch -> waypoints (node indices) in order -> launch."""
     stops = [belief.air.launch, *order, belief.air.launch]
-    path = [belief.air.xyz[stops[0]][None]]
-    for a, b in zip(stops[:-1], stops[1:]):
-        if a != b:
-            path.append(flight.shortcut(belief.route(a, b), belief.model, belief.air)[1:])
-    path = np.concatenate(path)
-    return path, flight.plan_speeds(belief.model, path)
+    hops = [(a, b) for a, b in zip(stops[:-1], stops[1:]) if a != b]
+    legs = [flight.shortcut(belief.route(*hop), belief.model, belief.air) for hop in hops]
+    if not mission.TURN_COST or not legs:
+        path = _join(belief, legs)
+        return path, flight.plan_speeds(belief.model, path)
+
+    def fastest_worth(legs):
+        """Path, speeds, energy: between close stops a lower top speed is cheaper."""
+        path = _join(belief, legs)
+        speeds = flight.plan_speeds(belief.model, path)
+        return min(((path, v, _energy(belief, path, v)) for v in (np.minimum(speeds, top) for top in TOP_SPEEDS)),
+                   key=lambda plan: plan[2])
+    best = fastest_worth(legs)
+    if belief.wind is not None:                                                   # bends that use the wind also cost turns
+        straight = [flight.shortcut(belief.route(*hop, belief.shortest), STRAIGHTEN, belief.air) for hop in hops]
+        for k in range(len(legs)):
+            if len(straight[k]) != len(legs[k]) or not np.array_equal(straight[k], legs[k]):
+                other = fastest_worth(legs[:k] + [straight[k]] + legs[k + 1:])
+                if other[2] < best[2]:
+                    best, legs[k] = other, straight[k]
+    return best[:2]
+
+
+def _join(belief, legs):
+    return np.concatenate([belief.air.xyz[belief.air.launch][None], *(leg[1:] for leg in legs)])
+
+
+def _energy(belief, path, speeds):
+    """Energy of a flight in the wind the planner believes in, turns included."""
+    return mission.fly_with_turns(path, speeds, belief.model.velocity)['energy_J']
 
 
 # --- 1. lawnmower -----------------------------------------------------------------------------------------------------
@@ -119,7 +151,9 @@ def best_lawnmower(belief):
 
 
 def planned_cost(belief, order):
-    path, _ = build(belief, order)
+    path, speeds = build(belief, order)
+    if mission.TURN_COST:
+        return _energy(belief, path, speeds) if len(path) > 1 else 0.0
     return flight.segment_cost(belief.model, path[:-1], path[1:])[0].sum()
 
 
@@ -349,8 +383,18 @@ def _round_trip(problem, belief, tour):
 
 
 def energy_search(problem, belief, start):
-    """Planner 5. Start from planner 4's waypoints (`start`, node indices in order). Each round removes a random stretch
-    of the tour, rebuilds it by joules and polishes it; the cheapest plan seen is kept. It never ends above its start."""
+    """Planner 5. Start from the waypoints `start` (node indices in order). Each round removes a random stretch
+    of the tour, rebuilds it by joules and polishes it; the cheapest plan seen is kept. It never ends above its start.
+    Rebuilding and polishing price a turn roughly; with TURN_COST the resulting plans are compared by their full flight."""
+    known = {}
+
+    def price(plan):
+        if not mission.TURN_COST:
+            return plan[1]
+        key = tuple(plan[0])
+        if key not in known:
+            known[key] = planned_cost(belief, problem.sites[plan[0]])
+        return known[key]
     rng = np.random.default_rng(0)
     site_of = {int(node): i for i, node in enumerate(problem.sites)}
     now = polish(problem, belief, [site_of[int(node)] for node in start])
@@ -359,6 +403,6 @@ def energy_search(problem, belief, start):
         first, size = rng.integers(n), rng.integers(2, max(3, n // 2) + 1)
         kept = [site for p, site in enumerate(tour) if (p - first) % n >= size]
         new = polish(problem, belief, rebuild(problem, belief, kept, rng))
-        if new[1] <= now[1] + 1e-9:
+        if price(new) <= price(now) + 1e-9:
             now = new
     return problem.sites[now[0]]
