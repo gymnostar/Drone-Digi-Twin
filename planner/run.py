@@ -1,6 +1,6 @@
 """Run the planner ladder on the radio group's test tiles, and write results/summary.json and results/ladder.png.
 
-    .venv/bin/python planner/run.py               # all 135 test tiles at 15 and 30 m (a few hours, 4 processes)
+    .venv/bin/python planner/run.py               # all 135 test tiles at 15 and 30 m (about an hour, 4 processes)
     .venv/bin/python planner/run.py --tiles 5     # pilot
     .venv/bin/python planner/run.py --split ood   # the held-out city types
     .venv/bin/python planner/run.py --steady      # turns and stops cost nothing

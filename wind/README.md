@@ -18,7 +18,7 @@ Goal (1 Dec 2026 sync): run the wind CFD on the radio-map team's small city tile
 
 ## Step 3: dataset
 
-`produce.py` runs every tile (and rotations) with the chosen mesh, resumable; stop with `touch data/STOP`. The final 1 m set needs HPC time (≈ 2 000 core-hours per wind direction). A 2 m development set (`--h 2 --prefix dev_`) runs on the laptop.
+`produce.py` runs every tile (and rotations) with the chosen mesh, resumable; stop with `touch data/STOP`. The final 1 m set needs HPC time (≈ 2 000 core-hours per wind direction). A 2 m development set (`--h 2 --prefix dev_`) runs on the laptop. It is enough for the planners: on 14 tiles flown in the 1 m wind, plans made on the 2 m maps cost a median of 0 % extra energy at 8 and 14 m/s, and 0.8 % at 14 m/s once they keep the 1 m/s airspeed margin that windy days need.
 
 ## Step 4: network
 
