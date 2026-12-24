@@ -1,4 +1,5 @@
 import itertools
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -98,6 +99,9 @@ class Maps(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             np.savez(Path(d) / 'dev_made_up_r2.npz', wind=wind, planes_m=np.array([15., 30., 45., 60.]), rot=2)
             w = fields.cfd(tile, 30.0, 2, u_ref=8.0, folder=d, prefix='dev_')
+            for converged in (True, False):
+                (Path(d) / 'dev_made_up_r2.json').write_text(json.dumps(dict(convergence=dict(converged=converged))))
+                self.assertEqual(fields.settled('made_up', 2, folder=d, prefix='dev_'), converged)
         np.testing.assert_allclose(w[5, 9], (4.0, -2.0, 0.8), rtol=1e-6)
         point = np.array([[9 - 63.5, 5 - 63.5, 30.0]])
         np.testing.assert_allclose(fields.WindMap(w).velocity(point)[0][0], w[5, 9])

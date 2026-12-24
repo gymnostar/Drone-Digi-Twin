@@ -286,11 +286,17 @@ def main():
         return
 
     names = tiles.names(a.split)
+    unsettled = []
     if 'cfd' in (a.wind, a.plan_wind):                                   # only part of the tiles has been simulated
         every, names = names, [n for n in names if fields.cfd_file(n, 0, prefix=a.prefix).exists()]
         if not names:
             raise SystemExit(f'No CFD wind for the {a.split} tiles: expected files like {fields.cfd_file(every[0], 0, prefix=a.prefix)}')
         print(f'CFD wind found for {len(names)} of {len(every)} {a.split} tiles')
+        if out == OUT and len(names) < len(every):
+            raise SystemExit('The published results need the wind of every tile. Add --out to run on part of them.')
+        unsettled = [n for n in names if not fields.settled(n, 0, prefix=a.prefix)]
+        print(f'Left out, because their wind had not settled: {unsettled}')
+        names = [n for n in names if n not in unsettled]
     if a.tiles:
         names = [names[i] for i in np.linspace(0, len(names) - 1, a.tiles).round().astype(int)]
     # Henry's development wind set has one direction only, so CFD runs use direction 0 everywhere
@@ -299,7 +305,7 @@ def main():
     start = time.time()
     with ProcessPoolExecutor(a.jobs, initializer=set_turn_cost, initargs=(not a.steady,)) as pool:
         rows = [r for r in pool.map(partial(case, wind_name=a.wind, plan_name=a.plan_wind, prefix=a.prefix, split=a.split), jobs) if r]
-    summary = dict(settings=settings(a, scenarios), run_s=round(time.time() - start, 1),
+    summary = dict(settings=settings(a, scenarios), left_out_wind_not_settled=unsettled, run_s=round(time.time() - start, 1),
                    skipped_without_targets=len(jobs) - len(rows), example_tile=names[0], results={s: summarise([r for r in rows if r['scenario'] == s]) for s in scenarios},
                    cases=[dict(scenario=r['scenario'], tile=r['tile'], altitude=r['altitude'], direction=r['direction'], targets=r['targets'],
                                possible=r['possible'],
