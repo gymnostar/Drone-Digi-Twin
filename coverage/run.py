@@ -9,12 +9,13 @@ Only the first command writes to results/; any other run saves nothing unless --
 The first run downloads the tiles (about 125 MB) to coverage/data/.
 
 Two scenarios, both with all 24 candidate sources: `main` is a 1 mW transmitter (heard down to -84 dB), `easy` a 100 mW
-one (-104 dB). Each uses the stand-in radio map that agrees best with the ray-traced maps at that limit. --heard-db and
---radio run one scenario of your own instead. Each tile gets one wind direction, taken in turn from the four. The planners know the true wind unless --plan-wind says otherwise: once Henry's files are in
-windtiles/data/wind, `--wind cfd --prefix dev_ --plan-wind log_law` plans on a forecast and flies in the CFD wind,
+one (-104 dB). Each uses the stand-in radio map that agrees best with the ray-traced maps at that limit, or the map of
+--radio (`network` is the radio group's neural network). --heard-db runs one scenario of your own instead. Each tile gets
+one wind direction, taken in turn from the four. The planners know the true wind unless --plan-wind says otherwise: with
+Henry's files in windtiles/data/wind, `--wind cfd --prefix dev_ --plan-wind log_law` plans on a forecast and flies in the CFD wind,
 on the tiles of the split that have a file.
 Radio check: only the 3 ray-traced stations. The strongest planner plans once on the ray-traced maps and once on each
-stand-in; all flights are scored on the ray-traced maps.
+stand-in (and on --radio); all flights are scored on the ray-traced maps.
 """
 import argparse
 import json
@@ -110,7 +111,8 @@ def case(job, wind_name, plan_name, prefix, split='test'):
     # radio check on the 3 ray-traced stations
     stations, traced = fields.ray_traced(tile, altitude, split)
     traced = mission.heard(traced, limit)
-    believed = {name: mission.heard(make(tile, altitude, stations)[1], limit) for name, make in fields.RADIOS.items()}
+    kinds = dict.fromkeys([*fields.STAND_INS, radio])
+    believed = {k: mission.heard(fields.RADIOS[k](tile, altitude, stations)[1], limit) for k in kinds}
     row['radio'] = {k: agreement(g, traced, air.legal) for k, g in believed.items()}
     row['radio']['flights'] = {}
     belief = planners.Belief(air, known)
@@ -154,7 +156,7 @@ def summarise(rows):
         saving = {k: [1 - r['planners'][aware]['energy_J'] / r['planners'][blind]['energy_J'] for r in rs]
                   for k, blind, aware in (('greedy', 'greedy_blind', 'greedy_wind'), ('energy_search', 'search_blind', 'energy_search'))}
         radio = {}
-        for kind in fields.RADIOS:
+        for kind in (k for k in fields.RADIOS if k in rs[0]['radio']):
             n = {k: sum(r['radio'][kind][k] for r in rs) for k in ('cells', 'same', 'standin', 'traced', 'both')}
             radio[kind] = dict(
                 same=share(n['same'], n['cells']), heard_standin=share(n['standin'], n['cells']),
@@ -254,7 +256,7 @@ def main():
     ap.add_argument('--split', choices=('test', 'ood', 'val'), default='test', help='ood = the city types held out of training')
     ap.add_argument('--altitudes', type=float, nargs='+', default=list(mission.ALTITUDES))
     ap.add_argument('--heard-db', type=float, help='weakest path gain that is heard, dB (one scenario of your own)')
-    ap.add_argument('--radio', choices=fields.RADIOS, help='stand-in radio map of that scenario')
+    ap.add_argument('--radio', choices=fields.RADIOS, help='radio map to plan and score with (default: the stand-in of each scenario)')
     ap.add_argument('--wind', choices=fields.WINDS, default='log_law', help='the wind the drone flies in')
     ap.add_argument('--plan-wind', choices=fields.WINDS, help='the wind the planners know (default: same as --wind)')
     ap.add_argument('--prefix', default='ds_', help='file prefix of the CFD wind set')
@@ -263,11 +265,11 @@ def main():
     ap.add_argument('--plot', action='store_true')
     a = ap.parse_args()
     a.plan_wind = a.plan_wind or a.wind
-    scenarios = SCENARIOS
-    if a.heard_db is not None or a.radio:
-        scenarios = {'custom': (mission.HEARD_DB if a.heard_db is None else a.heard_db, a.radio or 'line_of_sight')}
+    scenarios = {k: (limit, a.radio or radio) for k, (limit, radio) in SCENARIOS.items()}
+    if a.heard_db is not None:
+        scenarios = {'custom': (a.heard_db, a.radio or 'line_of_sight')}
     published = (a.split, a.wind, a.plan_wind, a.altitudes) == ('test', 'log_law', 'log_law', list(mission.ALTITUDES))
-    published = published and scenarios is SCENARIOS and not a.tiles
+    published = published and scenarios == SCENARIOS and not a.tiles
     out = a.out or (OUT if a.plot or published else None)               # any other run must not replace the published results
     if a.plot:
         plot(json.loads((out / 'summary.json').read_text()), out / 'ladder.png')

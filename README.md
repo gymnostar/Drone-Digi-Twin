@@ -45,10 +45,17 @@ Run all 135 test tiles (about 6 minutes on 4 cores) and rewrite the figure above
 .venv/bin/python coverage/run.py
 ```
 
-These runs use the same wind everywhere on a tile. Once simulated wind files are in `windtiles/data/wind/`, plan with a forecast and fly in the simulated wind:
+These runs use the same wind everywhere on a tile. Unzip the [simulated wind maps](https://github.com/gymnostar/Drone-Digi-Twin/releases/tag/wind-dev-2m-v1) into `windtiles/data/wind/` to plan with a forecast and fly in the simulated wind:
 
 ```bash
 .venv/bin/python coverage/run.py --wind cfd --prefix dev_ --plan-wind log_law --out tmp/cfd
+```
+
+To use the radio group's neural network instead of line-of-sight radio, install PyTorch and scikit-image and add `--radio network`. The first run predicts every map, which takes about 35 minutes on 4 cores for the test tiles:
+
+```bash
+.venv/bin/pip install torch scikit-image
+.venv/bin/python coverage/run.py --wind cfd --prefix dev_ --radio network --out tmp/network
 ```
 
 The mission rules, such as flight height and distance from buildings, are constants at the top of [coverage/mission.py](coverage/mission.py). To run the wind simulations, follow the guides in [scenes/](scenes/README.md#hafencity-wind-maps), [DLR/](DLR/README.md#how-to-run) and [windtiles/](windtiles/README.md).
