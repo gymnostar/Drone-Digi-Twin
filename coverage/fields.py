@@ -6,6 +6,7 @@ Wind:   wind(tile, altitude, direction) -> (128, 128, 3) in m/s (u, v, w in the 
         direction = quarter turns as in windtiles: 0 blows along +x, 1 along -y, 2 along -x, 3 along +y.
 """
 import hashlib
+import json
 import os
 import sys
 from functools import lru_cache
@@ -99,6 +100,11 @@ def log_law(tile, altitude, direction, u_ref=U_REF):
 
 def cfd_file(name, direction, folder=CFD_DIR, prefix='ds_'):
     return Path(folder) / f'{prefix}{name}_r{direction}.npz'
+
+
+def settled(name, direction, folder=CFD_DIR, prefix='ds_'):
+    """False if the simulation of this wind file was still changing when it ended (`converged` in the .json beside it)."""
+    return json.loads(cfd_file(name, direction, folder, prefix).with_suffix('.json').read_text())['convergence']['converged']
 
 
 def cfd(tile, altitude, direction, u_ref=U_REF, folder=CFD_DIR, prefix='ds_'):

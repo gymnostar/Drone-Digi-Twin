@@ -33,30 +33,20 @@ The wind network needs PyTorch in its own environment; see [windtiles/README.md]
 
 ## Usage
 
-Compare the planners on 5 city tiles. This takes about 15 seconds after the first run, which downloads the radio group's tiles (about 125 MB):
+Compare the planners on 5 city tiles with simple stand-ins for wind and radio. This takes about a minute after the first run, which downloads the radio group's tiles (about 125 MB):
 
 ```bash
-.venv/bin/python coverage/run.py --tiles 5
+.venv/bin/python coverage/run.py --tiles 5 --wind log_law --radio stand_in
 ```
 
-Run all 135 test tiles (about 6 minutes on 4 cores) and rewrite the figure above:
-
-```bash
-.venv/bin/python coverage/run.py
-```
-
-These runs use the same wind everywhere on a tile. Unzip the [simulated wind maps](https://github.com/gymnostar/Drone-Digi-Twin/releases/tag/wind-dev-2m-v1) into `windtiles/data/wind/` to plan with a forecast and fly in the simulated wind:
-
-```bash
-.venv/bin/python coverage/run.py --wind cfd --prefix dev_ --plan-wind log_law --out tmp/cfd
-```
-
-To use the radio group's neural network instead of line-of-sight radio, install PyTorch and scikit-image and add `--radio network`. The first run predicts every map, which takes about 35 minutes on 4 cores for the test tiles:
+The full comparison uses simulated wind and the radio group's neural network. Unzip the [wind maps](https://github.com/gymnostar/Drone-Digi-Twin/releases/tag/wind-dev-2m-v1) into `windtiles/data/wind/`, then run all 135 test tiles and rewrite the figure above. The first run takes over an hour on 4 cores, because it predicts every radio map:
 
 ```bash
 .venv/bin/pip install torch scikit-image
-.venv/bin/python coverage/run.py --wind cfd --prefix dev_ --radio network --out tmp/network
+.venv/bin/python coverage/run.py
 ```
+
+Flights slow down for corners and speed up again, which costs energy. Add `--steady` to leave that out. Add `--plan-wind log_law` to plan with a forecast and fly in the simulated wind. The figure above is still from the first version: uniform wind, line-of-sight radio, free turns.
 
 The mission rules, such as flight height and distance from buildings, are constants at the top of [coverage/mission.py](coverage/mission.py). To run the wind simulations, follow the guides in [scenes/](scenes/README.md#hafencity-wind-maps), [DLR/](DLR/README.md#how-to-run) and [windtiles/](windtiles/README.md).
 
@@ -72,10 +62,7 @@ Some of the HafenCity tests are skipped unless its data has been downloaded and 
 
 ## Roadmap
 
-- Run the planners in simulated wind instead of uniform wind.
-- Replace the line-of-sight radio maps with the radio group's network.
-- Simulate the city tiles on a finer, 1 m mesh.
-- Add an energy cost for turns and stops.
+- Simulate the city tiles on a finer, 1 m mesh and redo the planner comparison on it.
 - Train a reinforcement-learning planner and compare it with the classical ones.
 
 ## License

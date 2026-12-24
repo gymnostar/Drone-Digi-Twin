@@ -1,4 +1,5 @@
 import itertools
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -98,9 +99,56 @@ class Maps(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             np.savez(Path(d) / 'dev_made_up_r2.npz', wind=wind, planes_m=np.array([15., 30., 45., 60.]), rot=2)
             w = fields.cfd(tile, 30.0, 2, u_ref=8.0, folder=d, prefix='dev_')
+            for converged in (True, False):
+                (Path(d) / 'dev_made_up_r2.json').write_text(json.dumps(dict(convergence=dict(converged=converged))))
+                self.assertEqual(fields.settled('made_up', 2, folder=d, prefix='dev_'), converged)
         np.testing.assert_allclose(w[5, 9], (4.0, -2.0, 0.8), rtol=1e-6)
         point = np.array([[9 - 63.5, 5 - 63.5, 30.0]])
         np.testing.assert_allclose(fields.WindMap(w).velocity(point)[0][0], w[5, 9])
+
+
+class Turns(unittest.TestCase):
+    def fly(self, path, speed, wind=(0, 0, 0)):
+        path = np.array(path, float)
+        return mission.fly_with_turns(path, [speed] * (len(path) - 1), lambda pts: np.tile(np.array(wind, float), (len(pts), 1)))
+
+    def test_straight_flight_from_rest_to_rest(self):
+        f = self.fly([(0, 0, 0), (200, 0, 0)], 12.0)
+        self.assertAlmostEqual(f['time_s'], 200 / 12 + 12 / mission.ACCELERATION, delta=0.1)
+        self.assertAlmostEqual(self.fly([(0, 0, 0), (12, 0, 0)], 20.0)['time_s'], 2 * (12 / mission.ACCELERATION) ** 0.5, places=6)
+
+    def test_long_flight_costs_the_same_as_cruise(self):
+        cruise = mission.energy.energy_per_metre(np.array([1.0, 0, 0]), 12.0, np.array([4.0, 0, 0]), mission.DRONE)
+        self.assertAlmostEqual(self.fly([(0, 0, 0), (50000, 0, 0)], 12.0, (4, 0, 0))['energy_J'] / (50000 * cruise), 1, places=2)
+
+    def test_sharper_turns_cost_more(self):
+        cost = [self.fly([(0, 0, 0), (60, 0, 0), (60 + 60 * np.cos(t), 60 * np.sin(t), 0)], 12.0)['energy_J'] for t in (0, 0.5, 1.6, 3.1)]
+        self.assertEqual(cost, sorted(cost))
+        self.assertGreater(cost[2], 1.1 * cost[0])
+
+
+    def test_planners_reckon_with_turns(self):
+        tile = city()
+        air, wind = mission.Airspace(tile, 15.0), fields.WindMap(fields.log_law(tile, 15.0, 0))
+        hears = mission.heard(fields.line_of_sight(tile, 15.0)[1])
+        problem, belief = planners.Problem(air, hears), planners.Belief(air, wind)
+        start = planners.cover_tour(problem, belief)[0]
+        with mock.patch.object(planners, 'SEARCH_ROUNDS', 10):
+            found = planners.energy_search(problem, belief, start)
+        flown = mission.score(*planners.build(belief, found), hears, wind)
+        self.assertTrue(flown['ok'][problem.targets].all())
+        self.assertAlmostEqual(flown['energy_J'], planners.planned_cost(belief, found), places=6)     # true wind = planned wind
+        self.assertLessEqual(flown['energy_J'], planners.planned_cost(belief, start) + 1e-6)
+
+    def test_stops_that_listening_on_the_way_makes_needless_are_dropped(self):
+        air = mission.Airspace(city(), 15.0)
+        problem, belief = planners.Problem(air, np.ones((1, 128, 128), bool)), planners.Belief(air)
+        far = [int(np.argmin(np.hypot(*(air.xyz[:, :2] - p).T))) for p in ((-62, 20), (20, 20), (20, -62))]
+        order, cost = planners.trim(problem, belief, far)
+        self.assertLess(len(order), 3)
+        self.assertLess(cost, planners.planned_cost(belief, far))
+        self.assertTrue(planners.heard_on_the_way(problem, planners.build(belief, order)[0]))
+        self.assertEqual(planners.trim(problem, belief, [])[1], np.inf)                    # nothing heard at the launch point
 
 
 class Edges(unittest.TestCase):
@@ -144,6 +192,7 @@ class Edges(unittest.TestCase):
 class Planners(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.enterClassContext(mock.patch.object(mission, 'TURN_COST', False))              # route costs are exact only then
         cls.tile = city()
         cls.hears = mission.heard(fields.line_of_sight(cls.tile, 15.0)[1])
         cls.air = mission.Airspace(cls.tile, 15.0)
@@ -161,7 +210,8 @@ class Planners(unittest.TestCase):
         site = {int(n): i for i, n in enumerate(self.problem.sites)}
         for name, (belief, order) in self.plans.items():
             chosen = [site[int(n)] for n in order]
-            self.assertTrue(all(self.problem.solved(k, chosen) for k in self.problem.targets), name)
+            if name != 'search':                                                           # it counts on what is heard on the way
+                self.assertTrue(all(self.problem.solved(k, chosen) for k in self.problem.targets), name)
             flown = mission.score(*planners.build(belief, order), self.hears, self.wind)
             self.assertTrue(flown['ok'][self.problem.targets].all(), name)
 
@@ -211,7 +261,7 @@ class Planners(unittest.TestCase):
             cover, proven = planners.cover_tour(p, self.aware)
             self.assertTrue(proven)
             self.assertEqual(len(cover), fewest)
-            found = planners.energy_search(p, self.aware, cover)
+            found = planners.energy_search(p, self.aware, cover, trimming=False)
             stops = np.r_[self.air.launch, found, self.air.launch].astype(int)
             self.assertAlmostEqual(self.aware.cost[stops[:-1], stops[1:]].sum(), cheapest, places=4)
 
