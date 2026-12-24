@@ -140,6 +140,16 @@ class Turns(unittest.TestCase):
         self.assertAlmostEqual(flown['energy_J'], planners.planned_cost(belief, found), places=6)     # true wind = planned wind
         self.assertLessEqual(flown['energy_J'], planners.planned_cost(belief, start) + 1e-6)
 
+    def test_stops_that_listening_on_the_way_makes_needless_are_dropped(self):
+        air = mission.Airspace(city(), 15.0)
+        problem, belief = planners.Problem(air, np.ones((1, 128, 128), bool)), planners.Belief(air)
+        far = [int(np.argmin(np.hypot(*(air.xyz[:, :2] - p).T))) for p in ((-62, 20), (20, 20), (20, -62))]
+        order, cost = planners.trim(problem, belief, far)
+        self.assertLess(len(order), 3)
+        self.assertLess(cost, planners.planned_cost(belief, far))
+        self.assertTrue(planners.heard_on_the_way(problem, planners.build(belief, order)[0]))
+        self.assertEqual(planners.trim(problem, belief, [])[1], np.inf)                    # nothing heard at the launch point
+
 
 class Edges(unittest.TestCase):
     def test_wind_too_strong_to_fly_back(self):
@@ -200,7 +210,8 @@ class Planners(unittest.TestCase):
         site = {int(n): i for i, n in enumerate(self.problem.sites)}
         for name, (belief, order) in self.plans.items():
             chosen = [site[int(n)] for n in order]
-            self.assertTrue(all(self.problem.solved(k, chosen) for k in self.problem.targets), name)
+            if name != 'search':                                                           # it counts on what is heard on the way
+                self.assertTrue(all(self.problem.solved(k, chosen) for k in self.problem.targets), name)
             flown = mission.score(*planners.build(belief, order), self.hears, self.wind)
             self.assertTrue(flown['ok'][self.problem.targets].all(), name)
 
@@ -250,7 +261,7 @@ class Planners(unittest.TestCase):
             cover, proven = planners.cover_tour(p, self.aware)
             self.assertTrue(proven)
             self.assertEqual(len(cover), fewest)
-            found = planners.energy_search(p, self.aware, cover)
+            found = planners.energy_search(p, self.aware, cover, trimming=False)
             stops = np.r_[self.air.launch, found, self.air.launch].astype(int)
             self.assertAlmostEqual(self.aware.cost[stops[:-1], stops[1:]].sum(), cheapest, places=4)
 
