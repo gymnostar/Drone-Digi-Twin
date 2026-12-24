@@ -45,7 +45,7 @@ The order follows the EDMO 2020–2025 wind climate (share of reports with a def
 | `sample_grid.py` | pvpython: resamples one solved case onto the shared grid. |
 | `wind_atlas.py` | The lookup: loading, speed scaling, direction blending, trilinear queries, ground height. |
 | `validate_atlas.py` | Convergence, Reynolds and blending checks; lookup timing. Writes `results/validation.json`. |
-| `make_figures.py` | `results/atlas_maps_*.png`, `atlas_reynolds.png`, `atlas_loo.png`. |
+| `make_figures.py` | Writes `results/atlas_maps_*.png`, `atlas_reynolds.png`, `atlas_loo.png` (not in Git). |
 
 `cases.noindex/` (~4 GB) and `grid.noindex/` (~25 MB per run) are git-ignored; rebuild them with `nohup caffeinate -i sh DLR/atlas/run_atlas.sh > DLR/atlas/run_atlas.out 2>&1 &`. The `.noindex` suffix keeps Spotlight from indexing solver output.
 

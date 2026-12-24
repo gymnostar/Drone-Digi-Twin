@@ -1,7 +1,7 @@
 # Drone energy model: propulsion, drag, battery
 
 Code: `energy.py` (propulsion + drag + AirSim set + momentum check), `battery.py` (LiPo pack),
-`tests/test_energy.py`. Figures in `fig/energy_*.png`.
+`tests/test_energy.py`. `make_energy_figures.py` writes the figures to `fig/energy_*.png` (not in Git).
 
 ## 1. Propulsion power (Zeng, Xu & Zhang 2019, IEEE TWC 18(4), eq. 12)
 

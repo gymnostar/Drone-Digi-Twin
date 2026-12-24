@@ -1,7 +1,7 @@
 #!/bin/sh
 # Continue every atlas run whose probe drift (last 50 iterations, probes >= 10 m, / Uref) is above
 # the criterion in extend_runs.py (default 0.5 %), by +200 iterations, resample its grid, and record
-# how much the field changed. Then refresh validation, figures, planner, deck and the report once.
+# how much the field changed. Then refresh validation, figures and planner once.
 # Waits for run_atlas.out to say "ALL DONE" so it never competes with the queue.
 cd "$(dirname "$0")/../.." || exit 1
 OF=/Applications/OpenFOAM-v2306.app/Contents/Resources/etc/openfoam
@@ -34,9 +34,6 @@ PY
     rm -rf "$W"                                        # free ~300 MB; the sampled grid is what we keep
     echo "== extend $run end $(date '+%H:%M')"
 done
-# the auto-rebuild loop (docs/overnight-2026-11-25/autorebuild.sh) may be rebuilding at the same time
-while pgrep -f "autorebuild.sh" > /dev/null; do sleep 20; done
 $PY DLR/atlas/validate_atlas.py > /dev/null && $PY DLR/atlas/make_figures.py > /dev/null
 $PY DLR/planner/run_experiments.py > DLR/atlas/extend_planner.log 2>&1
-sh DLR/slides/2026-11-26/build.sh; $PY docs/overnight-2026-11-25/build_report.py
 echo "EXTEND DONE $(date)"

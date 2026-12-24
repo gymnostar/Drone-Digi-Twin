@@ -34,8 +34,9 @@ Optional path input is JSON containing either an array of `[x, y, z]` waypoints 
 - `results/fit_sweep.csv`: error versus degree and number of segments.
 - `results/selected_wind_curve.npz`: documented `W(t)` control points and scenario metadata.
 - `results/summary.json`: headline experiment metadata and metrics.
-- `fig/`: path, time-series fit, model sweep, complexity, and residual figures.
-- `report.html`: browser report with an interactive degree/segment metric selector.
+- `fig/` (not in Git): path, time-series fit, model sweep, complexity, and residual figures.
+- `report.html` (not in Git): browser report with an interactive degree/segment metric selector.
+- `report/wind-along-path-regression.pdf`: written report with the same figures.
 
 This step compresses the wind along a **given** path. It does not yet change the path. The step-5 optimiser
 will use `W(t)` inside the thrust objective and compare minimum snap against minimum snap plus thrust.

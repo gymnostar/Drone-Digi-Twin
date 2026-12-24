@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battery_analysis import *  # noqa: F401,F403
 FIG=str(Path(__file__).resolve().parent / 'fig') + '/'
+Path(FIG).mkdir(exist_ok=True)
 import os; os.makedirs(FIG,exist_ok=True)
 C=dict(blade="#0072B2",induced="#D55E00",parasite="#009E73",total="#222222")
 plt.rcParams.update({"font.size":10,"axes.spines.top":False,"axes.spines.right":False,"axes.grid":True,"grid.alpha":.25})

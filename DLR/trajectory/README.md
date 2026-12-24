@@ -14,7 +14,7 @@ with the CFD wind, time-scaled Bezier curves, a box corridor and hover at both e
 
 ```sh
 .venv/bin/python -m pytest DLR/trajectory/tests -q
-.venv/bin/python DLR/trajectory/run_demo.py          # ~4 min, writes results/ and fig/
+.venv/bin/python DLR/trajectory/run_demo.py          # ~4 min, writes results/ and fig/ (Git keeps the JSON summaries)
 .venv/bin/python DLR/trajectory/drag_calibration.py
 ```
 

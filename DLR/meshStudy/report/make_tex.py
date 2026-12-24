@@ -9,7 +9,7 @@ a case that is missing or not finished shows a dash.
 
 Writes, in this folder:
     tables.tex    the three tables (mesh quality, convergence, mesh independence) as booktabs floats
-    tables_appendix.tex   all 19 probes;  tab_quality/convergence/independence.tex: bare tabulars for the slides
+    tables_appendix.tex   all 19 probes;  tab_quality/convergence/independence.tex: bare tabulars
     summary.tex   macros used by the .tex files: status line, cell counts, findings sentences.
                   Every number in the report text comes from here, never typed by hand.
     fig/          copies of the pictures (so this folder can be zipped and compiled on Overleaf)
@@ -530,7 +530,7 @@ def residual_plot(path):
 
 # ======================================================================= main
 def bare_tabular(lines):
-    """Only the tabular of a table float (for the slides)."""
+    """Only the tabular of a table float."""
     a = next(i for i, l in enumerate(lines) if l.startswith(r"\begin{tabular}"))
     b = next(i for i, l in enumerate(lines) if l.startswith(r"\end{tabular}"))
     return lines[a:b + 1]
@@ -554,7 +554,7 @@ def main():
             shutil.copy2(src, FIG / src.name); n += 1
     residual_plot(FIG / "residuals.png")
     print("status: " + "; ".join(f"{c}: {status_word(c)}" for c in CASES))
-    print(f"wrote {HERE / 'tables.tex'}, tables_appendix.tex, tab_*.tex (slides), summary.tex; "
+    print(f"wrote {HERE / 'tables.tex'}, tables_appendix.tex, tab_*.tex, summary.tex; "
           f"{n} pictures copied to fig/ + residuals.png")
 
 

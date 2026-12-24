@@ -1,7 +1,7 @@
 # Wind-aware path planner (DLR campus)
 
 Files: `planner.py` (library), `run_experiments.py` (comparison), `tests/test_planner.py`,
-`results/plan_results.csv`, `results/plan_summary.json`, `fig/plan_*.png`. Energy model: `energy.py`.
+`results/plan_summary.json`. A run also writes `results/plan_results.csv` and `fig/plan_*.png` (not in Git). Energy model: `energy.py`.
 
 ## 1. Problem
 

@@ -1,7 +1,5 @@
 """Unit tests for the city planner.  Run: .venv/bin/python -m unittest discover -s scenes/planner"""
-import hashlib
 import importlib.util
-import subprocess
 import unittest
 from pathlib import Path
 
@@ -13,8 +11,8 @@ from airspace import AGL_MAX, CLEARANCE_H, CLEARANCE_V, GROUND_LEVEL, Airspace
 
 HERE = Path(__file__).resolve().parent
 HAFENCITY = HERE.parent / 'hafencity'
+HENRY = HERE.parents[1] / 'DLR' / 'planner'
 HEIGHTS = HAFENCITY / 'lookup' / 'height2m.npy'                   # cached by city.load_heights
-HENRY = 'ee810008240097652c107579d5f7162ed1e1c189'
 SMALL = dict(x=(4200.0, 4500.0), y=(1000.0, 1250.0), z=(15.0, 125.0))   # a built-up block, for fast tests
 
 
@@ -35,12 +33,9 @@ def load_lookup_module():
 
 
 class TestCopiedModels(unittest.TestCase):
-    def test_energy_and_battery_are_byte_identical_to_henrys_commit(self):
+    def test_energy_and_battery_are_byte_identical_to_henrys(self):
         for name in ('energy.py', 'battery.py'):
-            blob = subprocess.run(['git', 'cat-file', 'blob', f'{HENRY}:DLR/planner/{name}'], cwd=HERE,
-                                  capture_output=True, check=True).stdout
-            local = (HERE / name).read_bytes()
-            self.assertEqual(hashlib.sha256(local).hexdigest(), hashlib.sha256(blob).hexdigest(), name)
+            self.assertEqual((HERE / name).read_bytes(), (HENRY / name).read_bytes(), name)
 
 
 @unittest.skipUnless(HEIGHTS.exists(), 'height map missing')
