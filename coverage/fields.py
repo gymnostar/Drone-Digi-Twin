@@ -5,6 +5,10 @@ Radio:  hearing(tile, altitude) -> (positions (n, 3) in m, path gain (n, 128, 12
 Wind:   wind(tile, altitude, direction) -> (128, 128, 3) in m/s (u, v, w in the tile frame), NaN inside buildings.
         direction = quarter turns as in windtiles: 0 blows along +x, 1 along -y, 2 along -x, 3 along +y.
 """
+import hashlib
+import os
+import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +20,12 @@ import tiles
 FSPL_1M_DB = 40.05                  # free-space path loss at 1 m and 2.4 GHz, dB
 NO_SIGNAL_DB = -150.0               # floor of the ray-traced maps
 SHADOW_DB = 25.0                    # loss in shadow, chosen on 45 test tiles to agree best with the traced maps at -104 dB
+
+# radio network: the radio group's predict_radio_map and its weights, from their repository at a pinned commit
+NETWORK_URL = 'https://raw.githubusercontent.com/YessineT/Neural-Prediction-of-RF-Coverage-Maps-for-Drone-Missions'
+NETWORK_COMMIT = 'eaa10c1cce899392676b5cec13c3574cac71a160'
+NETWORK_CODE = 'radio_map/radio_map.py'
+NETWORK_WEIGHTS = 'training/runs/architecture_comparison_60ep/rmt_large_s0/best.pt'
 
 # wind
 U_REF, Z_REF, Z0 = 8.0, 60.0, 0.1   # m/s at 60 m (the value of rl/headroom.py); roughness as in windtiles/case.py
@@ -45,6 +55,34 @@ def shadow_loss(tile, altitude, positions=None):
     return line_of_sight(tile, altitude, positions, SHADOW_DB)
 
 
+@lru_cache(maxsize=1)
+def _network():
+    import torch
+    torch.set_num_threads(1)                                             # run.py already uses one process per core
+    source = f'{NETWORK_URL}/{NETWORK_COMMIT}'
+    weights = tiles.fetch(NETWORK_WEIGHTS, source)
+    sys.path.insert(0, str(tiles.fetch(NETWORK_CODE, source).parent))
+    import radio_map
+    return radio_map.predict_radio_map, radio_map.load_model(weights, 'cpu')
+
+
+def network(tile, altitude, positions=None):
+    """The radio group's neural network (2.6 dB mean error on their test tiles). Needs torch and scikit-image.
+    A tile takes several seconds, so every prediction is kept in coverage/data/network/."""
+    src = tile.sources if positions is None else positions
+    key = hashlib.sha1(NETWORK_COMMIT.encode() + tile.surface.tobytes() + src.tobytes() + str(float(altitude)).encode())
+    saved = tiles.DATA / f'network/{tile.name}_{altitude:g}m_{key.hexdigest()[:12]}.npy'
+    if not saved.exists():
+        predict, model = _network()
+        gain = predict(tile.surface, src, altitude, model=model)
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        part = saved.with_suffix(f'.part{os.getpid()}')
+        with open(part, 'wb') as f:
+            np.save(f, gain)
+        os.replace(part, saved)
+    return src, np.load(saved)
+
+
 def ray_traced(tile, altitude, split='test'):
     """The radio group's own maps: only 3 of the 24 candidates of each tile."""
     return tiles.traced(tile.name, altitude, split)
@@ -70,7 +108,8 @@ def cfd(tile, altitude, direction, u_ref=U_REF, folder=CFD_DIR, prefix='ds_'):
         return d['wind'][plane].astype(float) * u_ref
 
 
-RADIOS = {'line_of_sight': line_of_sight, 'shadow_loss': shadow_loss}
+STAND_INS = {'line_of_sight': line_of_sight, 'shadow_loss': shadow_loss}
+RADIOS = dict(STAND_INS, network=network)
 WINDS = {'log_law': log_law, 'cfd': cfd}
 
 

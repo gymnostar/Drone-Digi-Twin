@@ -2,6 +2,7 @@ import itertools
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -76,6 +77,19 @@ class Maps(unittest.TestCase):
         self.assertTrue(mission.heard(gain[0, 64, 20]))
         self.assertFalse(mission.heard(gain[0, 64, 100]))
         self.assertAlmostEqual(gain[0, 64, 33], -fields.FSPL_1M_DB - 20 * np.log10(13), places=6)
+
+    def test_network_maps_are_kept(self):
+        calls = []
+
+        def predict(surface, sources, altitude, model):
+            calls.append(altitude)
+            return np.full((len(sources), 128, 128), -altitude, np.float32)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(tiles, 'DATA', Path(d)), \
+                mock.patch.object(fields, '_network', lambda: (predict, None)):
+            for altitude in (15.0, 30.0, 15.0):
+                self.assertEqual(fields.network(city(), altitude)[1][3, 5, 9], -altitude)
+            fields.network(city(seed=4), 15.0)                                             # another tile of the same name
+        self.assertEqual(calls, [15.0, 30.0, 15.0])
 
     def test_cfd_file_is_read_as_henry_writes_it(self):
         tile = city()

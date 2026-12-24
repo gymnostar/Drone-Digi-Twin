@@ -21,13 +21,14 @@ N, CELL, EDGE = 128, 1.0, 64.0                  # cells per side, cell size (m),
 AXIS = np.arange(N) - 63.5                      # cell centres, m
 
 
-def fetch(path):
-    """Local copy of one dataset file. The download goes to a temporary name, so a broken one is never reused."""
+def fetch(path, source=f'{URL}/{REVISION}'):
+    """Local copy of one file of the dataset (or of another source).
+    The download goes to a temporary name, so a broken one is never reused."""
     out = DATA / path
     if not out.exists():
         out.parent.mkdir(parents=True, exist_ok=True)
         part = out.with_suffix(f'.part{os.getpid()}')
-        urllib.request.urlretrieve(f'{URL}/{REVISION}/{path}', part)
+        urllib.request.urlretrieve(f'{source}/{path}', part)
         os.replace(part, out)
     return out
 
