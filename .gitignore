@@ -9,62 +9,62 @@ __pycache__/
 *.gpkg-shm
 /docs/
 /tmp/
-# OpenFOAM generated outputs (regenerate with DLR/windCase/Allrun.noturbine)
-/DLR/windCase/*.stl
-/DLR/windCase/constant/polyMesh/
-/DLR/windCase/constant/triSurface/
-/DLR/windCase/constant/extendedFeatureEdgeMesh/
-/DLR/windCase/constant/fvOptions
-/DLR/windCase/[0-9]*/
-/DLR/windCase/log.*
-/DLR/windCase/*.foam
-/DLR/windCase/system/caseParams
-/DLR/windCase/system/topoSetDict
-!/DLR/windCase/0.orig/
-/DLR/windCase/processor*/
-/DLR/windCase/run.out
-/DLR/windCase/postProcessing/
-/DLR/meshStudy/*/
-!/DLR/meshStudy/report/
-/DLR/meshStudy/run.log
-# Mesh study: generated cases (rebuild with DLR/meshStudy/setup.py); only scripts + results are tracked
-/DLR/meshStudy/coarse/
-/DLR/meshStudy/medium/
-/DLR/meshStudy/fine/
-/DLR/meshStudy/run_all.out
-/DLR/meshStudy/site_map.npz
+# OpenFOAM generated outputs (regenerate with reference/dlr/windCase/Allrun.noturbine)
+/reference/dlr/windCase/*.stl
+/reference/dlr/windCase/constant/polyMesh/
+/reference/dlr/windCase/constant/triSurface/
+/reference/dlr/windCase/constant/extendedFeatureEdgeMesh/
+/reference/dlr/windCase/constant/fvOptions
+/reference/dlr/windCase/[0-9]*/
+/reference/dlr/windCase/log.*
+/reference/dlr/windCase/*.foam
+/reference/dlr/windCase/system/caseParams
+/reference/dlr/windCase/system/topoSetDict
+!/reference/dlr/windCase/0.orig/
+/reference/dlr/windCase/processor*/
+/reference/dlr/windCase/run.out
+/reference/dlr/windCase/postProcessing/
+/reference/dlr/meshStudy/*/
+!/reference/dlr/meshStudy/report/
+/reference/dlr/meshStudy/run.log
+# Mesh study: generated cases (rebuild with reference/dlr/meshStudy/setup.py); only scripts + results are tracked
+/reference/dlr/meshStudy/coarse/
+/reference/dlr/meshStudy/medium/
+/reference/dlr/meshStudy/fine/
+/reference/dlr/meshStudy/run_all.out
+/reference/dlr/meshStudy/site_map.npz
 
 # Wind study: generated runs, downloads and dense sampled arrays.
-/scenes/*/data/raw/
-/scenes/*/runs/
-/scenes/*/results/**/samples.json
-/scenes/*/results/**/*.npz
-/scenes/*/results/**/matched_mean_bins.csv
+/reference/hafencity/data/raw/
+/reference/hafencity/runs/
+/reference/hafencity/results/**/samples.json
+/reference/hafencity/results/**/*.npz
+/reference/hafencity/results/**/matched_mean_bins.csv
 
-# Wind atlas: solver cases and gridded fields are large (rebuild with DLR/atlas/run_atlas.sh)
-/DLR/atlas/cases.noindex/
-/DLR/atlas/grid.noindex/
-/DLR/atlas/run_atlas.out
+# Wind atlas: solver cases and gridded fields are large (rebuild with reference/dlr/atlas/run_atlas.sh)
+/reference/dlr/atlas/cases.noindex/
+/reference/dlr/atlas/grid.noindex/
+/reference/dlr/atlas/run_atlas.out
 .pytest_cache/
-/DLR/planner/results/cache/
+/reference/dlr/planner/results/cache/
 
-/DLR/atlas/*.out
-/DLR/atlas/*.log
+/reference/dlr/atlas/*.out
+/reference/dlr/atlas/*.log
 
 # Figures and per-flight tables: the scripts rewrite them; the numbers stay in the summary JSON files
 *.png
-!/coverage/results/ladder.png
-!/windtiles/scaling/*.png
-/DLR/wind_regression/report.html
-/DLR/planner/results/plan_results.csv
-/DLR/trajectory/results/trajectories.json
-/DLR/trajectory/results/*.csv
-/DLR/trajectory/results/*.npz
-/scenes/planner/results/*/comparison.csv
+!/planner/results/ladder.png
+!/wind/scaling/*.png
+/reference/dlr/wind_regression/report.html
+/reference/dlr/planner/results/plan_results.csv
+/reference/dlr/trajectory/results/trajectories.json
+/reference/dlr/trajectory/results/*.csv
+/reference/dlr/trajectory/results/*.npz
+/reference/hafencity/planner/results/*/comparison.csv
 
-# Wind-tile dataset: generated, too large for git (rebuild with windtiles/get_tiles.sh)
-/windtiles/external/
-/windtiles/data/
+# Wind-tile dataset: generated, too large for git (rebuild with wind/get_tiles.sh)
+/wind/external/
+/wind/data/
 
 # Coverage planners: downloaded tiles and radio maps (fetched on first use)
-/coverage/data/
+/planner/data/
