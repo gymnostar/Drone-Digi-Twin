@@ -50,7 +50,17 @@ __pycache__/
 
 /DLR/atlas/*.out
 /DLR/atlas/*.log
-/DLR/slides/*/build.log
+
+# Figures and per-flight tables: the scripts rewrite them; the numbers stay in the summary JSON files
+*.png
+!/coverage/results/ladder.png
+!/windtiles/scaling/*.png
+/DLR/wind_regression/report.html
+/DLR/planner/results/plan_results.csv
+/DLR/trajectory/results/trajectories.json
+/DLR/trajectory/results/*.csv
+/DLR/trajectory/results/*.npz
+/scenes/planner/results/*/comparison.csv
 
 # Wind-tile dataset: generated, too large for git (rebuild with windtiles/get_tiles.sh)
 /windtiles/external/

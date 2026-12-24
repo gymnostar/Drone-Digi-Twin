@@ -4,7 +4,7 @@
 #   SKIP_FIGURES=1 sh .../build.sh                      skip the ParaView pictures (fast; keeps the old ones)
 #   sh .../build.sh --include-running                   also show probe values of unfinished runs (marked)
 # Steps: make_table.py (md/html + 2 plots) -> make_figures.py (pictures, pvpython) -> make_tex.py
-#        (tables.tex, summary.tex, fig/) -> pdflatex via latexmk -> mesh_study.pdf (+ slides.pdf)
+#        (tables.tex, summary.tex, fig/) -> pdflatex via latexmk -> mesh_study.pdf
 cd "$(dirname "$0")" || exit 1
 REPORT=$(pwd)
 REPO=$(cd ../../.. && pwd)
@@ -49,5 +49,4 @@ build_pdf() {
   fi
 }
 build_pdf mesh_study
-build_pdf slides
 echo "done."

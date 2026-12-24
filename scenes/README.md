@@ -52,7 +52,7 @@ This returns the wind at x 4300, y 1200 (city frame: +x points to bearing 290°,
 | `ms-m2` | 12.31 m | 2.22 M | 0.083 | 0.043 | 0.139 | 0.024 |
 | `ms-m3` | 9.47 m | 4.62 M | 0.079 | 0.041 | 0.128 | — |
 
-Errors are wind speed divided by the speed 50 m upstream. Per-run metrics, scatter and profile plots are in `hafencity/results/ms-m*/`; the mesh table is in `hafencity/results/meshstudy/`; the climate is in `hafencity/results/wind-climate.json`.
+Errors are wind speed divided by the speed 50 m upstream. Per-run metrics are in `hafencity/results/ms-m*/`; the mesh table is in `hafencity/results/meshstudy/`; the climate is in `hafencity/results/wind-climate.json`.
 
 ## City planner comparison
 
@@ -64,7 +64,7 @@ Errors are wind speed divided by the speed 50 m upstream. Per-run metrics, scatt
 .venv/bin/python -m unittest discover -s scenes/planner
 ```
 
-Headline at 110° (amendment 1, generic drone, perfect forecast, 120 flights): planning on the CFD map saves **1.14%** of propulsion energy on average against the still-air plan (median 0.61%; 0.55% at 3.5 m/s to 1.82% at 7.5 m/s) and 0.44% against forecast speed adaptation (median 0.04%). Results are in `planner/results/city/` (`summary.json`, one row per flight in `comparison.csv`, `ladder.png`, `paths.png`) and, for all directions, `planner/results/atlas/` (also `directions.png`). Over all directions, climate-weighted, the saving is 1.64% vs still air and 1.24% vs forecast speeds, an upper bound because the coarse atlas is both map and truth (decision 21).
+Headline at 110° (amendment 1, generic drone, perfect forecast, 120 flights): planning on the CFD map saves **1.14%** of propulsion energy on average against the still-air plan (median 0.61%; 0.55% at 3.5 m/s to 1.82% at 7.5 m/s) and 0.44% against forecast speed adaptation (median 0.04%). Results are in `planner/results/city/` and, for all directions, `planner/results/atlas/` (`summary.json`; a run also writes one row per flight to `comparison.csv` and figures, which are not in Git). Over all directions, climate-weighted, the saving is 1.64% vs still air and 1.24% vs forecast speeds, an upper bound because the coarse atlas is both map and truth (decision 21).
 
 ## Model choices
 
