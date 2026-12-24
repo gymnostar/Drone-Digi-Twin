@@ -1,4 +1,3 @@
-import math
 import sys
 import tempfile
 import unittest
@@ -11,6 +10,9 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / 'scripts'))
 import lookup  # noqa: E402
 import export_lookup as ex  # noqa: E402
+
+INFLOW = HERE / 'data/raw/wind_tunnel/inflow_profile.txt'
+needs_inflow = unittest.skipUnless(INFLOW.exists(), 'wind-tunnel data not downloaded (see scripts/prepare.py)')
 
 
 def synthetic_dir(tmp):
@@ -47,6 +49,7 @@ class FrameTest(unittest.TestCase):
 
 
 class StationTest(unittest.TestCase):
+    @needs_inflow
     def test_reference_speed_and_direction(self):
         w = lookup.StationWind()
         u, s = w.velocity([[0, 0, 54.75], [0, 0, 3.0]], 7.0, 200.0)
@@ -60,6 +63,7 @@ class StationTest(unittest.TestCase):
         self.assertTrue((u == 0).all() and (s == 0).all())
 
 
+@needs_inflow
 class CityTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

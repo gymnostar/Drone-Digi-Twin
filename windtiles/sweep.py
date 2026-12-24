@@ -93,7 +93,7 @@ def plot(out, prefix='ds_'):
     for split, col in (('test', '#4ade80'), ('ood', '#f472b6')):
         if split in base:
             ax.axhline(base[split], color=col, ls=':', lw=1)
-            ax.text(ax.get_xlim()[0] if False else min(r['params'] for r in rows), base[split], f' no-buildings baseline ({split})',
+            ax.text(min(r['params'] for r in rows), base[split], f' no-buildings baseline ({split})',
                     color=col, fontsize=8, va='bottom')
     ax.set_xscale('log'); ax.set_xlabel('parameters'); ax.set_ylabel('RMSE of horizontal wind / U_ref')
     ax.set_title('Map → wind network: error vs size', color='#e6edf7'); ax.legend(frameon=False); ax.grid(alpha=.15)

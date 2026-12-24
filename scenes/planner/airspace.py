@@ -67,9 +67,6 @@ class Clearance:
                   & (y <= R['y'][1] + 1e-6) & (z >= R['z'][0] - 1e-6) & (z <= R['z'][1] + 1e-6))
         return inside & (z >= self.floor[i, j] - 1e-6) & (z <= self.ceiling[i, j] + 1e-6)
 
-    def segment_free(self, a, b):
-        return bool(self.free(segment_samples(a, b)).all())
-
     def segments_free(self, a, b):
         """Vectorised check of many segments a[k] -> b[k] (equal lengths not required)."""
         a, b = np.asarray(a, float), np.asarray(b, float)
@@ -156,12 +153,6 @@ class Airspace:
         m = csr_matrix((data, self.dst.copy(), self.indptr.copy()), shape=(self.n_nodes, self.n_nodes))
         m.eliminate_zeros()
         return m
-
-    def node_at(self, x, y, z):
-        i = [int(round((v - ax[0]) / s)) for v, ax, s in zip((x, y, z), self.axes, SPACING)]
-        if any(k < 0 or k >= len(ax) for k, ax in zip(i, self.axes)):
-            return -1
-        return int(self.lookup[tuple(i)])
 
     def lowest_node(self, x, y):
         """Lowest graph node in the column above (x, y), or -1."""

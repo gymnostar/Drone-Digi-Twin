@@ -23,7 +23,7 @@ from case import HALF, N, PLANES, RUNS, UREF, rot2  # noqa: E402
 OUT = HERE / 'data/wind'
 
 
-def load_planes(case, rot):
+def load_planes(case, rot, uref=UREF):
     files = sorted(case.glob('postProcessing/samplePlanes/*/planes_U*.xy'))
     if not files:
         raise FileNotFoundError(f'no sampled planes in {case}')
@@ -36,11 +36,11 @@ def load_planes(case, rot):
     iy = np.rint(txy[:, 1] + HALF - 0.5).astype(int)
     iz = np.searchsorted(PLANES, np.round(d[:, 2], 3))
     uv = rot2(d[:, 3:5], -rot)
-    wind[iz, iy, ix, 0], wind[iz, iy, ix, 1], wind[iz, iy, ix, 2] = uv[:, 0] / UREF, uv[:, 1] / UREF, d[:, 5] / UREF
+    wind[iz, iy, ix, 0], wind[iz, iy, ix, 1], wind[iz, iy, ix, 2] = uv[:, 0] / uref, uv[:, 1] / uref, d[:, 5] / uref
     return wind
 
 
-def convergence(case):
+def convergence(case, uref=UREF):
     """Largest change of any probe over the last 250 iterations, as a fraction of U_ref."""
     f = sorted(case.glob('postProcessing/probes/*/U'))
     if not f:
@@ -52,7 +52,7 @@ def convergence(case):
     last = t >= t[-1] - 250
     speed = np.linalg.norm(v, axis=2)
     ok = (speed[-1] > 1e-6) & (speed.max(0) < 1e3)      # probes inside buildings read zero or 1e300 (not found)
-    change = np.abs(speed[last][:, ok] - speed[-1, ok]).max() / UREF
+    change = np.abs(speed[last][:, ok] - speed[-1, ok]).max() / uref
     log = case / 'log.simpleFoam'
     solver = log.exists() and 'SIMPLE solution converged' in log.read_text()
     # An early stop means every residual reached 1e-7: steady. Then the 250-iteration window would reach back into the
@@ -70,11 +70,12 @@ def cells(case):
 def main(name, keep=False):
     case = RUNS / name
     params = json.loads((case / 'parameters.json').read_text())
-    wind = load_planes(case, params['rot_quarter_turns'])
+    uref = params['inflow']['Uref']                     # the run's own inflow speed (case.py --uref)
+    wind = load_planes(case, params['rot_quarter_turns'], uref)
     OUT.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(OUT / f'{name}.npz', wind=wind, planes_m=np.array(PLANES), rot=params['rot_quarter_turns'])
     info = dict(params, **cells(case), cost=json.loads((case / 'cost.json').read_text()),
-                convergence=convergence(case), valid_fraction=float(np.isfinite(wind[..., 0]).mean()))
+                convergence=convergence(case, uref), valid_fraction=float(np.isfinite(wind[..., 0]).mean()))
     (OUT / f'{name}.json').write_text(json.dumps(info, indent=2) + '\n')
     if not keep:
         shutil.rmtree(case)

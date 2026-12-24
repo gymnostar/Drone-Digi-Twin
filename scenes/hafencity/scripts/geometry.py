@@ -1,7 +1,7 @@
 """Hamburg HafenCity: PALM static driver -> closed 2 m column STL for snappyHexMesh.
 
 Usage (needs numpy + h5py):
-    scenes/hafencity/.venv-local/bin/python -I scenes/hafencity/scripts/geometry.py OUT_DIR
+    .venv/bin/python scenes/hafencity/scripts/geometry.py OUT_DIR
 
 Reads the 1 m `buildings_3d` mask, crops frame x[3300,5600] y[400,2150]
 (PALM frame, wind along +x), removes solids with x < 3450 and within 16 m of the other crop edges (the upstream

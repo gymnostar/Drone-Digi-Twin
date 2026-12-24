@@ -118,7 +118,7 @@ def main():
     phi, centre = rotation_from_params(params, a.frame_rotation_deg, a.rotation_centre)
     if centre is None:
         centre = (x.mean(), y.mean())
-    sets, order = [], []
+    sets = []
     for k, zk in enumerate(z):
         pts = np.column_stack([gx.ravel(), gy.ravel(), np.full(gx.size, zk)])
         sets.append((f'z{k:02d}', city_to_run_points(pts, phi, centre)))

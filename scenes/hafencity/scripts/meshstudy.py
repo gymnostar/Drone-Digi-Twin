@@ -30,7 +30,6 @@ def wrap(d):
 def summarise(name):
     m = json.loads((ROOT / 'results' / name / 'metrics.json').read_text())
     blk = m['metrics_proxy']
-    ph = blk['per_height']
     parts = {k: [p for p in m['points'] if f(p['h'])] for k, f in GROUPS.items()}
 
     def pooled(pts):

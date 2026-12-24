@@ -1,7 +1,7 @@
 """Build the coarse steady-RANS reference case for Hamburg HafenCity, wind from 110 deg.
 
-Usage (needs numpy + h5py, so use the local venv):
-    scenes/hafencity/.venv-local/bin/python -I scenes/hafencity/scripts/prepare.py --name ref1
+Usage (needs numpy + h5py):
+    .venv/bin/python scenes/hafencity/scripts/prepare.py --name ref1
 
 Creates scenes/hafencity/runs/<name>/ with the closed city STL (geometry.py),
 blockMesh/snappyHexMesh dictionaries, realizableKE + SIMPLEC setup, an

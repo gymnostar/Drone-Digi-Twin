@@ -8,13 +8,14 @@ import argparse
 import json
 import platform
 import re
+import shutil
 import subprocess
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = 'sha256:7df8c49ff2f966deb0d8afba54a5deb19befc93ea4346e974f0f13869572c289'
-DOCKER = '/usr/local/bin/docker'
+IMAGE = 'opencfd/openfoam-default@sha256:2edfb404e80cf58bc70634db4c30e19e5feab838cb9dd0f908a0b1996fc55f53'    # tag 2306
+DOCKER = shutil.which('docker') or '/usr/local/bin/docker'
 CPUS, MEM = 8, '10g'        # defaults; override with --cpus/--memory (solve always uses 8 ranks, as decomposeParDict)
 STAGES = {
     'mesh': ('surfaceCheck constant/triSurface/city.stl > log.surfaceCheck 2>&1; '

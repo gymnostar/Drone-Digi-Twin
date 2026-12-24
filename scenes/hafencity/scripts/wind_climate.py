@@ -10,7 +10,6 @@ Hours with calm/variable direction (D = 0) are counted but not assigned to a sec
 This is an approximation: the airport is open flat terrain, the city inflow profile was fitted to a wind-tunnel profile
 (different roughness), neutral stratification is assumed, and hourly means hide gusts.
 """
-import io
 import json
 import urllib.request
 import zipfile

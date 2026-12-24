@@ -26,7 +26,7 @@ Given a map of building heights, the aim is to predict the wind and the radio si
 git clone https://github.com/gymnostar/Drone-Digi-Twin.git
 cd Drone-Digi-Twin
 python3 -m venv .venv
-.venv/bin/pip install numpy scipy matplotlib
+.venv/bin/pip install numpy scipy matplotlib h5py
 ```
 
 The wind network needs PyTorch in its own environment; see [windtiles/README.md](windtiles/README.md#step-4-network).
@@ -65,9 +65,10 @@ The mission rules, such as flight height and distance from buildings, are consta
 ```bash
 .venv/bin/python -m unittest discover -s coverage
 .venv/bin/python -m unittest discover -s scenes/planner
+.venv/bin/python -m unittest discover -s scenes/hafencity
 ```
 
-Four of the HafenCity tests are skipped unless its wind maps have been generated.
+Some of the HafenCity tests are skipped unless its data has been downloaded and its wind maps generated. The tests in `DLR/` use pytest: `.venv/bin/pip install pytest cvxpy`, then `.venv/bin/python -m pytest DLR --import-mode=importlib`.
 
 ## Roadmap
 

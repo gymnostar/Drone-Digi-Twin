@@ -4,7 +4,7 @@ Usage:
     python3 windtiles/case.py --tile blocks_0000 --h 2 [--rot 0] [--down 8] [--iters 3000] [--np 8]
 Then run it with windtiles/run_case.sh <run name>, and extract the wind with windtiles/extract.py.
 
-Choices (decided 5 Dec 2026, see docs/2026-12-05-status/step2-meshing.html):
+Choices (decided 5 Dec 2026, see DECISIONS.md):
 - Solver setup copied from Fausto's validated HafenCity case (scenes/hafencity/scripts/prepare.py): steady RANS,
   realizable k-epsilon, upwind, wall functions, atmospheric log-law inlet, slip sides and top.
 - Domain sized by the tile's tallest building H (D3): 5H upstream, 5H to each side, top max(6H, 120 m), `--down` H downstream.
@@ -19,7 +19,6 @@ Choices (decided 5 Dec 2026, see docs/2026-12-05-status/step2-meshing.html):
 import argparse
 import json
 import math
-import struct
 from pathlib import Path
 
 import numpy as np

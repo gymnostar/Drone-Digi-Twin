@@ -1,3 +1,5 @@
-torch==2.2.2
-numpy<2
+torch==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'   # the last torch for Intel Macs, needs Python 3.12
+numpy<2; sys_platform == 'darwin' and platform_machine == 'x86_64'
+torch; sys_platform != 'darwin' or platform_machine != 'x86_64'
+numpy; sys_platform != 'darwin' or platform_machine != 'x86_64'
 matplotlib
