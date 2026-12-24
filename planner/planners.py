@@ -68,9 +68,10 @@ class Belief:
             self.model = flight.Model(None, None, None, DRONE, fixed_speed=energy.max_range_speed(DRONE), kind='length')
             edge = airspace.length
         else:
-            self.model = flight.Model(wind, None, None, DRONE)
+            self.model = flight.Model(wind, None, None, DRONE, top=flight.V_AIR_MAX - mission.AIRSPEED_MARGIN)
             mid = 0.5 * (airspace.xyz[airspace.src] + airspace.xyz[airspace.dst])
-            edge = flight.edge_costs(airspace.direction, airspace.length, self.model.velocity(mid), DRONE, [0.0])[0.0]
+            edge = flight.edge_costs(airspace.direction, airspace.length, self.model.velocity(mid), DRONE, [0.0],
+                                     top=self.model.top)[0.0]
         n = len(airspace.xyz)
         ok = np.isfinite(edge)
         graph = np.full((n, n), np.inf)
@@ -130,7 +131,7 @@ def _join(belief, legs):
 
 def _energy(belief, path, speeds):
     """Energy of a flight in the wind the planner believes in, turns included."""
-    return mission.fly_with_turns(path, speeds, belief.model.velocity)['energy_J']
+    return mission.fly_with_turns(path, speeds, belief.model.velocity, belief.model.top)['energy_J']
 
 
 # --- 1. lawnmower -----------------------------------------------------------------------------------------------------

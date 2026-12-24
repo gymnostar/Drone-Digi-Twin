@@ -45,14 +45,14 @@ Compare the planners on 5 city tiles with simple stand-ins for wind and radio. T
 .venv/bin/python planner/run.py --tiles 5 --wind log_law --radio stand_in
 ```
 
-The full comparison uses simulated wind and the radio group's neural network. Unzip the [wind maps](https://github.com/gymnostar/Drone-Digi-Twin/releases/tag/wind-dev-2m-v1) into `wind/data/wind/`, then run all 135 test tiles and rewrite the figure above. The first run takes over an hour on 4 cores, because it predicts every radio map:
+The full comparison uses simulated wind and the radio group's neural network. Unzip the [wind maps](https://github.com/gymnostar/Drone-Digi-Twin/releases/tag/wind-dev-2m-v1) into `wind/data/wind/`, then run all 135 test tiles and rewrite the figure above. It takes a few hours on 4 cores. To share the work between machines, see the first lines of [planner/run.py](planner/run.py):
 
 ```bash
 .venv/bin/pip install torch scikit-image
 .venv/bin/python planner/run.py
 ```
 
-Flights slow down for corners and speed up again, which costs energy. Add `--steady` to leave that out. Add `--plan-wind log_law` to plan with a forecast and fly in the simulated wind. The figure above is still from the first version: uniform wind, line-of-sight radio, free turns.
+Flights slow down for corners and speed up again, which costs energy. Plans stay 1 m/s below the drone's top airspeed, because no wind map is exact. Add `--steady` to leave that out. Add `--plan-wind log_law` to plan with a forecast and fly in the simulated wind. The figure above is still from the first version: uniform wind, line-of-sight radio, free turns.
 
 The mission rules, such as flight height and distance from buildings, are constants at the top of [planner/mission.py](planner/mission.py). To run the wind simulations, follow the guide in [wind/](wind/README.md).
 

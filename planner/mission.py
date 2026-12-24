@@ -30,6 +30,7 @@ DRONE, PACK = energy.ZENG2019, battery.PACK_6S_5000
 
 TURN_COST = True                 # False: turns and stops cost nothing, the drone always cruises (run.py --steady)
 ACCELERATION = 3.0               # m/s^2 along the track, the default of the PX4 autopilot in missions (MPC_ACC_HOR)
+AIRSPEED_MARGIN = 1.0            # m/s that every plan stays below the top airspeed, because no wind map is exact
 CORNER_CUT = 1.0                 # m, how far the drone may round off a corner; the CLEARANCE leaves room for it
 
 ROUTE_GRID = 4                   # m between lattice nodes used for routing
@@ -143,8 +144,9 @@ def _speed_profile(limit, step, turn):
     return np.sqrt(np.minimum(square, np.minimum.accumulate((square + s)[::-1])[::-1] - s))   # braking in time
 
 
-def fly_with_turns(path, speeds, velocity):
-    """Fly the path from rest to rest, slowing down for corners. velocity(points) gives the wind.
+def fly_with_turns(path, speeds, velocity, top=flight.V_AIR_MAX):
+    """Fly the path from rest to rest, slowing down for corners. velocity(points) gives the wind,
+    top is the highest airspeed.
 
     A corner is flown at the speed where a turn at ACCELERATION strays CORNER_CUT from it: the velocity may jump by
     sqrt(8 * ACCELERATION * CORNER_CUT). Energy is the cruise model at the momentary airspeed plus the work that speeds
@@ -159,8 +161,8 @@ def fly_with_turns(path, speeds, velocity):
         v = _speed_profile(limit, step, turn)
         return v, 2 * step / (v[:-1] + v[1:])
     _, dt = times(command)
-    over = np.linalg.norm((step / dt)[:, None] * d - w, axis=1) > flight.V_AIR_MAX + 1e-9
-    limit, stuck = flight.saturated_speed(d, command, w)
+    over = np.linalg.norm((step / dt)[:, None] * d - w, axis=1) > top + 1e-9
+    limit, stuck = flight.saturated_speed(d, command, w, top)
     v, dt = times(limit)
     ground = step / dt
     speeding_up = np.maximum(np.diff(v ** 2) / (2 * step), 0)

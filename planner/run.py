@@ -5,8 +5,11 @@
     .venv/bin/python planner/run.py --split ood   # the held-out city types
     .venv/bin/python planner/run.py --steady      # turns and stops cost nothing
     .venv/bin/python planner/run.py --plot        # only redraw the figure (example tile recomputed)
+    .venv/bin/python planner/run.py --cases DIR --part 2/5      # one of 5 machines: every 5th tile, results to DIR
+    .venv/bin/python planner/run.py --cases DIR                 # afterwards: compute what is missing in DIR, then finish
 
-Only the first command writes to results/; any other run saves nothing unless --out is given.
+Only the full run writes to results/; any other run saves nothing unless --out is given. With --cases every finished case
+is kept as one file, and an interrupted run continues where it stopped.
 It needs torch and scikit-image, Henry's wind files in wind/data/wind (see README.md), and downloads the tiles (about
 125 MB) and the network's weights to planner/data/. `--wind log_law --radio stand_in` needs neither torch nor wind files.
 
@@ -20,6 +23,7 @@ stand-in and on --radio; all flights are scored on the ray-traced maps.
 """
 import argparse
 import json
+import os
 import time
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -128,6 +132,23 @@ def case(job, wind_name, plan_name, prefix, split='test'):
     return row
 
 
+def kept_case(job, folder, rules, **options):
+    """case(), but read from its file in `folder` if it is there and saved to it otherwise."""
+    if folder is None:
+        return case(job, **options)
+    scenario, _, name, altitude, direction = job
+    file = folder / f'{scenario}_{name}_{altitude:g}m_{direction}.json'
+    if not file.exists():
+        row = case(job, **options)
+        part = file.with_suffix(f'.part{os.getpid()}')
+        part.write_text(json.dumps(dict(settings=rules, row=row), default=lambda v: v.tolist()))
+        os.replace(part, file)
+    saved = json.loads(file.read_text())
+    if saved['settings'] != rules:
+        raise SystemExit(f'{file} was computed with other settings. Use a new --cases folder.')
+    return saved['row']
+
+
 def share(part, whole):
     return round(part / whole, 4) if whole else None
 
@@ -184,7 +205,8 @@ def summarise(rows):
 
 
 def settings(a, scenarios):
-    names = dict(mission=['CLEARANCE', 'MIN_SPREAD', 'MIN_OFF_LINE', 'LISTEN_STEP', 'LAUNCH_CORNER', 'ROUTE_GRID', 'TURN_COST', 'ACCELERATION', 'CORNER_CUT'],
+    names = dict(mission=['CLEARANCE', 'MIN_SPREAD', 'MIN_OFF_LINE', 'LISTEN_STEP', 'LAUNCH_CORNER', 'ROUTE_GRID', 'TURN_COST', 'ACCELERATION', 'CORNER_CUT',
+                          'AIRSPEED_MARGIN'],
                  planners=['WAYPOINT_EVERY', 'LANE_EVERY', 'EXACT_TOUR_MAX', 'SEARCH_ROUNDS'], fields=['SHADOW_DB', 'U_REF', 'Z_REF', 'Z0'])
     modules = dict(mission=mission, planners=planners, fields=fields)
     rules = {n: getattr(modules[m], n) for m, ns in names.items() for n in ns}
@@ -271,7 +293,11 @@ def main():
     ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--out', type=Path)
     ap.add_argument('--plot', action='store_true')
+    ap.add_argument('--cases', type=Path, help='folder that keeps one file per finished case')
+    ap.add_argument('--part', help='I/N: only every Nth tile, starting with the Ith; needs --cases')
     a = ap.parse_args()
+    if a.part and not a.cases:
+        ap.error('--part needs --cases')
     a.plan_wind = a.plan_wind or a.wind
     set_turn_cost(not a.steady)
     stand_in = a.radio == 'stand_in'
@@ -302,16 +328,25 @@ def main():
     # Henry's development wind set has one direction only, so CFD runs use direction 0 everywhere
     jobs = [(s, rule, n, h, 0 if 'cfd' in (a.wind, a.plan_wind) else i % 4) 
             for s, rule in scenarios.items() for h in a.altitudes for i, n in enumerate(names)]
+    if a.part:
+        i, n = map(int, a.part.split('/'))
+        jobs = [job for job in jobs if names.index(job[2]) % n == i - 1]
+    if a.cases:
+        a.cases.mkdir(parents=True, exist_ok=True)
+    rules = json.loads(json.dumps(settings(a, scenarios)))
     start = time.time()
     with ProcessPoolExecutor(a.jobs, initializer=set_turn_cost, initargs=(not a.steady,)) as pool:
-        rows = [r for r in pool.map(partial(case, wind_name=a.wind, plan_name=a.plan_wind, prefix=a.prefix, split=a.split), jobs) if r]
-    summary = dict(settings=settings(a, scenarios), left_out_wind_not_settled=unsettled, run_s=round(time.time() - start, 1),
+        rows = [r for r in pool.map(partial(kept_case, folder=a.cases, rules=rules, wind_name=a.wind, plan_name=a.plan_wind,
+                                            prefix=a.prefix, split=a.split), jobs) if r]
+    print(f'{len(rows)} cases in {time.time() - start:.0f} s')
+    if a.part:
+        return
+    summary = dict(settings=rules, left_out_wind_not_settled=unsettled,
                    skipped_without_targets=len(jobs) - len(rows), example_tile=names[0], results={s: summarise([r for r in rows if r['scenario'] == s]) for s in scenarios},
                    cases=[dict(scenario=r['scenario'], tile=r['tile'], altitude=r['altitude'], direction=r['direction'], targets=r['targets'],
                                possible=r['possible'],
                                **{k: [round(p['energy_J']), p['localised'], p['stops']] for k, p in r['planners'].items()})
                           for r in rows])
-    print(f"{len(rows)} cases in {summary['run_s']} s")
     for s, h, res in [(s, h, res) for s, per in summary['results'].items() for h, res in per.items()]:
         print(f"\n{s}, {h}: {res['tiles']} tiles, {res['targets']} of {res['sources']} sources are targets")
         for key, p in res['planners'].items():

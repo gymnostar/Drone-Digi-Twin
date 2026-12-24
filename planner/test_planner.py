@@ -140,6 +140,16 @@ class Turns(unittest.TestCase):
         self.assertAlmostEqual(flown['energy_J'], planners.planned_cost(belief, found), places=6)     # true wind = planned wind
         self.assertLessEqual(flown['energy_J'], planners.planned_cost(belief, start) + 1e-6)
 
+    def test_plans_keep_a_margin_to_the_top_airspeed(self):
+        tile = city()
+        air, wind = mission.Airspace(tile, 15.0), fields.WindMap(fields.log_law(tile, 15.0, 0, u_ref=14.0))
+        corners = [int(np.argmin(np.hypot(*(air.xyz[:, :2] - p).T))) for p in ((60, -62), (60, 60), (-62, 60))]
+        for margin, kept in ((0.0, False), (mission.AIRSPEED_MARGIN, True)):
+            with mock.patch.object(mission, 'AIRSPEED_MARGIN', margin):
+                path, speeds = planners.build(planners.Belief(air, wind), corners)
+            slower = mission.fly_with_turns(path, speeds, lambda pts: wind.velocity(pts)[0], top=mission.flight.V_AIR_MAX - 1.0)
+            self.assertEqual(slower['over_airspeed'], not kept)
+
     def test_stops_that_listening_on_the_way_makes_needless_are_dropped(self):
         air = mission.Airspace(city(), 15.0)
         problem, belief = planners.Problem(air, np.ones((1, 128, 128), bool)), planners.Belief(air)
@@ -183,6 +193,15 @@ class Edges(unittest.TestCase):
         hears = mission.heard(fields.line_of_sight(tile, 15.0)[1])
         flown = mission.score(*planners.build(planners.Belief(air), []), hears, fields.WindMap(fields.log_law(tile, 15.0, 0)))
         self.assertEqual((flown['localised'], flown['energy_J'], flown['length_m']), (0, 0.0, 0.0))
+
+    def test_finished_cases_are_kept(self):
+        job = ('main', (-84.0, 'network'), 'made_up', 15.0, 0)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(run, 'case', return_value=dict(x=np.float64(1.5))) as case:
+            for _ in range(2):
+                self.assertEqual(run.kept_case(job, Path(d), dict(a=1)), dict(x=1.5))
+            case.assert_called_once()
+            with self.assertRaises(SystemExit):
+                run.kept_case(job, Path(d), dict(a=2))
 
     def test_empty_radio_check(self):
         self.assertIsNone(run.spread([]))

@@ -30,24 +30,24 @@ def segment_samples(a, b, step=SAMPLE_STEP):
     return a + t * (np.subtract(b, a))
 
 
-def speed_energy(direction, wind, drone, speeds=SPEEDS):
-    """Energy per metre (n, S) for each candidate ground speed; inf where the airspeed would exceed V_AIR_MAX or
+def speed_energy(direction, wind, drone, speeds=SPEEDS, top=V_AIR_MAX):
+    """Energy per metre (n, S) for each candidate ground speed; inf where the airspeed would exceed `top` or
     the wind is unknown (NaN)."""
     d = np.asarray(direction, float)[:, None, :]
     w = np.asarray(wind, float)[:, None, :]
     e = energy.energy_per_metre(d, speeds, w, drone)
     va = np.linalg.norm(speeds[None, :, None] * d - w, axis=-1)
-    return np.where(va <= V_AIR_MAX, e, np.inf)        # NaN airspeed compares False -> inf
+    return np.where(va <= top, e, np.inf)        # NaN airspeed compares False -> inf
 
 
-def edge_costs(direction, length, wind, drone, lambdas, chunk=100_000):
+def edge_costs(direction, length, wind, drone, lambdas, chunk=100_000, top=V_AIR_MAX):
     """Directed edge costs {lambda: cost (E,)}: length x min over speeds of (E_per_m + lambda / v); inf when no
-    candidate speed keeps the airspeed within V_AIR_MAX (the edge is then unusable)."""
+    candidate speed keeps the airspeed within `top` (the edge is then unusable)."""
     n = len(length)
     out = {lam: np.empty(n) for lam in lambdas}
     for s in range(0, n, chunk):
         sl = slice(s, s + chunk)
-        e = speed_energy(direction[sl], wind[sl], drone)
+        e = speed_energy(direction[sl], wind[sl], drone, top=top)
         for lam in lambdas:
             c = e + lam / SPEEDS
             out[lam][sl] = length[sl] * c.min(axis=1)
@@ -75,7 +75,8 @@ def routes(airspace, cost, pairs):
 @dataclass
 class Model:
     """What a planner believes: a wind model (None = still air) at forecast u_ref and from_deg, a drone, a time
-    weight, and optionally a fixed flying speed (P0, P1, P7). kind 'length' means the planner minimises distance."""
+    weight, and optionally a fixed flying speed (P0, P1, P7). kind 'length' means the planner minimises distance.
+    top = the highest airspeed it plans with, m/s."""
     wind: object
     u_ref: float
     from_deg: float
@@ -83,6 +84,7 @@ class Model:
     lam: float = 0.0
     fixed_speed: float = None
     kind: str = 'energy'
+    top: float = V_AIR_MAX
 
     def velocity(self, pts):
         if self.wind is None:
@@ -111,7 +113,7 @@ def segment_cost(model, a, b):
     mids, dl, seg, d, L = _substeps(a, b)
     if model.kind == 'length':
         return L, np.full(len(L), model.fixed_speed)
-    e = speed_energy(d[seg], model.velocity(mids), model.drone)          # (M, S)
+    e = speed_energy(d[seg], model.velocity(mids), model.drone, top=model.top)          # (M, S)
     tot = np.zeros((len(L), len(SPEEDS)))
     np.add.at(tot, seg, e * dl[:, None])
     tot += model.lam * L[:, None] / SPEEDS
@@ -155,14 +157,14 @@ def plan_speeds(model, points):
     return segment_cost(model, p[:-1], p[1:])[1]
 
 
-def saturated_speed(direction, v, wind):
+def saturated_speed(direction, v, wind, top=V_AIR_MAX):
     """Amendment 1 (added after the first evaluation because 44/120 headline cases were excluded as infeasible; the
     pre-registered model stays reported unchanged): real autopilots saturate instead of aborting. The drone keeps its
-    track t and flies the largest ground speed g <= v whose airspeed |g t - w| is within V_AIR_MAX:
-    g = t.w + sqrt((t.w)^2 - |w|^2 + V_AIR_MAX^2). Returns (g, truly_infeasible) where truly_infeasible marks samples
+    track t and flies the largest ground speed g <= v whose airspeed |g t - w| is within `top`:
+    g = t.w + sqrt((t.w)^2 - |w|^2 + top^2). Returns (g, truly_infeasible) where truly_infeasible marks samples
     with no positive g (the wind is too strong to make progress along the track) or no wind value."""
     tw = np.sum(direction * wind, axis=-1)
-    disc = tw**2 - np.sum(wind * wind, axis=-1) + V_AIR_MAX**2
+    disc = tw**2 - np.sum(wind * wind, axis=-1) + top**2
     with np.errstate(invalid='ignore'):
         g_max = tw + np.sqrt(np.where(disc >= 0, disc, np.nan))
     bad = ~(g_max > 0)                                   # NaN (no root or no wind) or no forward progress
