@@ -8,6 +8,7 @@ from unittest import mock
 import numpy as np
 
 import fields
+import locate
 import mission
 import planners
 import run
@@ -289,6 +290,32 @@ class Planners(unittest.TestCase):
         best = min(planners.tour_cost(cost, t) for t in itertools.permutations(range(1, 7)))
         self.assertAlmostEqual(planners.tour_cost(cost, planners.exact_tour(cost)), best)
         self.assertGreaterEqual(planners.tour_cost(cost, planners.improved_tour(cost, list(range(1, 7)))), best - 1e-9)
+
+
+class Locate(unittest.TestCase):
+    def test_true_position_fits_best_at_any_power(self):
+        """With perfect predictions the best fit is the transmitter itself, also when its power is wrong by 10 dB."""
+        tile = city()
+        maps = fields.shadow_loss(tile, 15.0)[1]
+        path = np.array([(-60, -60, 15), (0, -60, 15), (0, 0, 15), (40, 40, 15)], float)
+        pts = mission.listen(path, np.zeros((1, 128, 128), bool))[0]
+        predicted = locate.along(maps, pts)
+        level = locate.measure(predicted[7], np.random.default_rng(0), noise=0.0)
+        self.assertGreater((~np.isnan(level)).sum(), 3)
+        self.assertEqual(int(locate.misfit(level, predicted).argmin()), 7)
+        self.assertAlmostEqual(float(locate.misfit(level, predicted)[7]), 0.0)
+        self.assertEqual(int(locate.misfit(level, predicted - 10, locate.ANY_POWER).argmin()), 7)
+
+    def test_silence_only_counts_against_loud_predictions(self):
+        silent = np.array([np.nan, np.nan])
+        predicted = np.array([[-120.0, -90.0], [-74.0, -90.0]])
+        np.testing.assert_allclose(locate.misfit(silent, predicted), [0.0, 5.0])
+
+    def test_possible_positions_are_on_open_ground(self):
+        tile = city()
+        tile = tiles.Tile(tile.name, tile.surface, tile.building, tile.sources, np.zeros((128, 128)))
+        grid = locate.possible_positions(tile)
+        self.assertFalse(tile.building[tiles.cell(grid[:, 1]), tiles.cell(grid[:, 0])].any())
 
 
 if __name__ == '__main__':

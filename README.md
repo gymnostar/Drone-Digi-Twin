@@ -10,6 +10,7 @@ Given a map of building heights, the aim is to predict the wind and the radio si
 
 - **Wind maps:** OpenFOAM simulations of the wind on 128 × 128 m city tiles, and a neural network that predicts it from the building map.
 - **Transmitter search:** classical planners, from a simple sweep to an energy search, that a reinforcement-learning planner will have to beat.
+- **Locating transmitters:** the signal heard along the route is compared with what the radio group's network predicts for every possible position. In simulation, half of the transmitters are found to within 3.5 m and 82 % to within 10 m, without knowing their power.
 - **Drone energy and battery model:** the energy a flight needs in a given wind ([how it works](reference/dlr/planner/ENERGY_MODEL.md)). Turns and stops cost energy too.
 
 ## Layout
@@ -53,6 +54,14 @@ The full comparison uses simulated wind and the radio group's neural network. Un
 ```
 
 Flights slow down for corners and speed up again, which costs energy; add `--steady` to leave that out. Plans stay 1 m/s below the drone's top airspeed, because no wind map is exact. Add `--plan-wind log_law` to plan with a forecast and fly in the simulated wind. The figure above uses 8 m/s wind and 134 of the 135 tiles, because the wind simulation of `grid_0291` had not settled.
+
+Measure how accurately the transmitters are located from the signal along the route. All tiles take about 6 hours on 4 cores, so start with 5:
+
+```bash
+.venv/bin/python planner/locate.py --tiles 5
+```
+
+![Location error of each method, and transmitters located against the energy used](planner/results/locate.png)
 
 The mission rules, such as flight height and distance from buildings, are constants at the top of [planner/mission.py](planner/mission.py). To run the wind simulations, follow the guide in [wind/](wind/README.md).
 
