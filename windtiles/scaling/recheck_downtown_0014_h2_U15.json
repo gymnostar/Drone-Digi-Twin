@@ -1,0 +1,67 @@
+{
+  "name": "recheck_downtown_0014_h2_U15",
+  "tile": "downtown_0014",
+  "h_m": 2.0,
+  "level": 3,
+  "rot_quarter_turns": 0,
+  "H_m": 55.0,
+  "down_H": 8.0,
+  "iterations": 600,
+  "nproc": 6,
+  "domain": {
+    "x": [
+      -352.0,
+      512.0
+    ],
+    "y": [
+      -352.0,
+      352.0
+    ],
+    "z": [
+      0,
+      336.0
+    ]
+  },
+  "near_zone": {
+    "min": [
+      -119.0,
+      -119.0,
+      -1.0
+    ],
+    "max": [
+      229.0,
+      119.0,
+      82.5
+    ],
+    "cell_m": 4.0
+  },
+  "base_cell_m": 16.0,
+  "inflow": {
+    "Uref": 15.0,
+    "Zref": 60.0,
+    "z0": 0.1,
+    "ustar": 0.9611485119657343
+  },
+  "planes_m": [
+    15.0,
+    30.0,
+    45.0,
+    60.0
+  ],
+  "background_cells": 49896,
+  "hilly": false,
+  "cells": 196934,
+  "mesh_ok": true,
+  "cost": {
+    "mesh_s": 100,
+    "solve_s": 2031,
+    "sample_s": 67
+  },
+  "convergence": {
+    "probe_change_last250": 5.03410297000073e-05,
+    "probes_used": 18,
+    "last_iteration": 600,
+    "solver_converged": false,
+    "converged": true
+  }
+}

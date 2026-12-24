@@ -114,7 +114,7 @@ def up(x):
     return math.ceil(x / BASE) * BASE
 
 
-def build(tile, h, rot=0, down=8.0, iters=3000, nproc=8, name=None):
+def build(tile, h, rot=0, down=8.0, iters=3000, nproc=8, name=None, uref=UREF):
     level = round(math.log2(BASE / h))
     if not (1 <= level <= 6 and abs(BASE / 2 ** level - h) < 1e-9):
         raise ValueError('h must be 16 / 2^k, e.g. 4, 2, 1 or 0.5 m')
@@ -195,16 +195,16 @@ writeFlags (); mergeTolerance 1e-6;
     put('constant/turbulenceProperties', 'dictionary', 'turbulenceProperties',
         'simulationType RAS;\nRAS {RASModel realizableKE; turbulence on; printCoeffs on;}')
 
-    ustar = KAPPA * UREF / math.log((ZREF + Z0) / Z0)
+    ustar = KAPPA * uref / math.log((ZREF + Z0) / Z0)
     k_in = ustar ** 2 / math.sqrt(CMU)
     eps_in = ustar ** 3 / (KAPPA * (ZREF + Z0))
-    abl = f'flowDir (1 0 0); zDir (0 0 1); Uref {UREF}; Zref {ZREF}; z0 uniform {Z0}; zGround uniform 0; d uniform 0;'
+    abl = f'flowDir (1 0 0); zDir (0 0 1); Uref {uref}; Zref {ZREF}; z0 uniform {Z0}; zGround uniform 0; d uniform 0;'
     walls = lambda t: f'ground {{{t}}} buildings {{{t}}}' + (f' terrain {{{t}}}' if hilly else '')
     zg, slip = 'zeroGradient', 'sides {type slip;} top {type slip;}'
     fields = {
-        'U': ('volVectorField', '[0 1 -1 0 0 0 0]', f'({0.9 * UREF} 0 0)',
-              f'inlet {{type atmBoundaryLayerInletVelocity; {abl} value uniform ({UREF} 0 0);}}\n'
-              f'outlet {{type inletOutlet; inletValue uniform (0 0 0); value uniform ({UREF} 0 0);}}\n'
+        'U': ('volVectorField', '[0 1 -1 0 0 0 0]', f'({0.9 * uref} 0 0)',
+              f'inlet {{type atmBoundaryLayerInletVelocity; {abl} value uniform ({uref} 0 0);}}\n'
+              f'outlet {{type inletOutlet; inletValue uniform (0 0 0); value uniform ({uref} 0 0);}}\n'
               + walls('type noSlip;') + '\n' + slip),
         'p': ('volScalarField', '[0 2 -2 0 0 0 0]', '0',
               f'inlet {{type {zg};}} outlet {{type fixedValue; value uniform 0;}}\n'
@@ -284,7 +284,7 @@ functions
     params = dict(name=name, tile=tile, h_m=h, level=level, rot_quarter_turns=rot, H_m=H, down_H=down, iterations=iters,
                   nproc=nproc, domain=dict(x=[x0, x1], y=[-y1, y1], z=[0, zt]),
                   near_zone=dict(min=near[:3], max=near[3:], cell_m=2 * h), base_cell_m=BASE,
-                  inflow=dict(Uref=UREF, Zref=ZREF, z0=Z0, ustar=ustar),
+                  inflow=dict(Uref=uref, Zref=ZREF, z0=Z0, ustar=ustar),
                   planes_m=PLANES, background_cells=nx * ny * nz, hilly=bool(hilly))
     (case / 'parameters.json').write_text(json.dumps(params, indent=2) + '\n')
     return case, params
@@ -315,7 +315,8 @@ if __name__ == '__main__':
     p.add_argument('--iters', type=int, default=3000)
     p.add_argument('--np', type=int, default=8)
     p.add_argument('--name')
+    p.add_argument('--uref', type=float, default=UREF, help='inflow speed at 60 m, m/s (Reynolds-independence check)')
     a = p.parse_args()
-    case, params = build(a.tile, a.h, a.rot, a.down, a.iters, a.np, a.name)
+    case, params = build(a.tile, a.h, a.rot, a.down, a.iters, a.np, a.name, a.uref)
     print(case)
     print(json.dumps(params, indent=2))
