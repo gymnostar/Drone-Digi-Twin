@@ -1,0 +1,97 @@
+{
+ "place": "DLR Oberpfaffenhofen",
+ "corner": [
+  -332.0,
+  372.0
+ ],
+ "wind_m_s_at_60_m": 8.0,
+ "noise_dB": 3.0,
+ "results": {
+  "15 m": {
+   "network_mean_error_dB": 0.7,
+   "positions_tried": 659,
+   "network_agrees_on_heard": 0.974,
+   "planners": {
+    "greedy": {
+     "energy_kJ": 5.89,
+     "time_s": 37.849999999999994,
+     "transmitters": 24,
+     "heard": 23,
+     "median_error_m": 3.0,
+     "within_10_m": 21,
+     "known_power_median_error_m": 2.9,
+     "known_power_within_10_m": 22,
+     "median_loudest_error_m": 9.7,
+     "over_airspeed": 0
+    },
+    "lawnmower": {
+     "energy_kJ": 21.27,
+     "time_s": 141.0,
+     "transmitters": 24,
+     "heard": 23,
+     "median_error_m": 2.2,
+     "within_10_m": 23,
+     "known_power_median_error_m": 2.2,
+     "known_power_within_10_m": 22,
+     "median_loudest_error_m": 5.3,
+     "over_airspeed": 0
+    },
+    "search": {
+     "energy_kJ": 4.53,
+     "time_s": 29.5,
+     "transmitters": 24,
+     "heard": 23,
+     "median_error_m": 2.9,
+     "within_10_m": 22,
+     "known_power_median_error_m": 2.7,
+     "known_power_within_10_m": 22,
+     "median_loudest_error_m": 10.3,
+     "over_airspeed": 0
+    }
+   }
+  },
+  "30 m": {
+   "network_mean_error_dB": 0.6,
+   "positions_tried": 659,
+   "network_agrees_on_heard": 0.978,
+   "planners": {
+    "greedy": {
+     "energy_kJ": 5.46,
+     "time_s": 35.55,
+     "transmitters": 24,
+     "heard": 23,
+     "median_error_m": 4.2,
+     "within_10_m": 20,
+     "known_power_median_error_m": 4.2,
+     "known_power_within_10_m": 21,
+     "median_loudest_error_m": 23.4,
+     "over_airspeed": 0
+    },
+    "lawnmower": {
+     "energy_kJ": 22.67,
+     "time_s": 151.9,
+     "transmitters": 24,
+     "heard": 24,
+     "median_error_m": 3.3499999999999996,
+     "within_10_m": 22,
+     "known_power_median_error_m": 3.3499999999999996,
+     "known_power_within_10_m": 22,
+     "median_loudest_error_m": 14.149999999999999,
+     "over_airspeed": 0
+    },
+    "search": {
+     "energy_kJ": 4.53,
+     "time_s": 29.2,
+     "transmitters": 24,
+     "heard": 23,
+     "median_error_m": 6.1,
+     "within_10_m": 15,
+     "known_power_median_error_m": 4.1,
+     "known_power_within_10_m": 21,
+     "median_loudest_error_m": 28.3,
+     "over_airspeed": 0
+    }
+   }
+  }
+ }
+}
