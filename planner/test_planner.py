@@ -1,3 +1,4 @@
+import copy
 import itertools
 import json
 import tempfile
@@ -14,6 +15,10 @@ import planners
 import react
 import run
 import tiles
+try:
+    import policy
+except ImportError:
+    policy = None
 
 
 def city(seed=3, walls=6):
@@ -198,7 +203,8 @@ class Edges(unittest.TestCase):
 
     def test_finished_cases_are_kept(self):
         job = ('main', (-84.0, 'network'), 'made_up', 15.0, 0)
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(run, 'case', return_value=dict(x=np.float64(1.5))) as case:
+        with (tempfile.TemporaryDirectory() as d, mock.patch.object(run, 'policy', None),
+              mock.patch.object(run, 'case', return_value=dict(x=np.float64(1.5))) as case):
             for _ in range(2):
                 self.assertEqual(run.kept_case(job, Path(d), dict(a=1)), dict(x=1.5))
             case.assert_called_once()
@@ -346,6 +352,53 @@ class React(unittest.TestCase):
         chosen = planners.greedy_set(once, self.belief)
         self.assertTrue(all(once.hears[k, chosen].any() for k in once.targets))
         self.assertLess(len(chosen), len(planners.greedy_set(every, self.belief)))
+
+
+@unittest.skipUnless(policy, 'needs torch and numba')
+class Policy(unittest.TestCase):
+    """The rules must hold for any weights, so an untrained network flies here."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tile = city()
+        cls.hears = mission.heard(fields.line_of_sight(cls.tile, 15.0)[1])
+        cls.wind = fields.WindMap(fields.log_law(cls.tile, 15.0, 0))
+        cls.belief = planners.Belief(mission.Airspace(cls.tile, 15.0), cls.wind)
+        cls.city = policy.City(cls.belief, cls.hears, cls.tile.sources)
+        policy.torch.manual_seed(0)
+        cls.network = policy.Policy()
+
+    def test_targets_agree_with_the_other_planners(self):
+        targets = planners.Problem(self.belief.air, self.hears).targets
+        self.assertGreater(len(targets), 15)
+        self.assertEqual(self.city.targets, sum(1 << int(k) for k in targets))
+
+    def test_a_finished_flight_has_heard_enough(self):
+        for f in policy.finish(self.network, self.city, [policy.Flight(self.city) for _ in range(8)], None):
+            stops = [0, *f.order, 0]
+            path = np.concatenate([self.city.leg(a, b)[0] for a, b in zip(stops[:-1], stops[1:])])
+            points, heard = mission.listen(path, self.hears)
+            self.assertTrue(all(mission.localisable(points[h]) for k, h in enumerate(heard) if self.city.targets >> k & 1))
+
+    def test_plan_localises_every_target_and_does_not_get_worse_with_more_routes(self):
+        energy = []
+        for routes in (1, 16):
+            order = policy.plan(self.network, self.belief, self.hears, self.tile.sources, routes)
+            flown = mission.score(*planners.build(self.belief, order), self.hears, self.wind)
+            self.assertTrue(flown['ok'][[k for k in range(24) if self.city.targets >> k & 1]].all())
+            energy.append(flown['energy_J'])
+        self.assertLess(energy[1], energy[0])
+
+    def test_mirrored_cities_look_the_same(self):
+        """A city seen in a mirror gives the same scores once the network is told to mirror it back."""
+        flip = np.diag([-1.0, 1.0])
+        other = copy.copy(self.city)
+        other.xy, other.wind = self.city.xy @ flip, self.city.wind @ flip
+        other.sources = self.city.sources * (-1, 1, 1)
+        view = policy.view_tensors([policy.Flight(self.city).view()], len(self.city.nodes))
+        with policy.torch.no_grad():
+            scores = [self.network(c, self.network.look(c), policy.torch.zeros(1, dtype=int), view)[0].numpy()
+                      for c in (policy.city_tensors([self.city]), policy.city_tensors([other], flip[None]))]
+        np.testing.assert_allclose(*scores, atol=1e-4)
 
 
 if __name__ == '__main__':

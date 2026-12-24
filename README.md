@@ -9,7 +9,7 @@ Given a map of building heights, the aim is to predict the wind and the radio si
 ## Features
 
 - **Wind maps:** OpenFOAM simulations of the wind on 128 × 128 m city tiles, and a neural network that predicts it from the building map.
-- **Transmitter search:** classical planners, from a simple sweep to an energy search, that a reinforcement-learning planner will have to beat.
+- **Transmitter search:** classical planners, from a simple sweep to an energy search, and a neural network trained by imitation and reinforcement learning. On city tiles it has never seen, the best of 32 network routes takes 0.7 to 0.8 s to plan and uses 2 to 3 % more energy than the energy search, which takes 12 to 16 s (stopped early at the same quality, about 2 s). A single network route uses 9 to 14 % more.
 - **Locating transmitters:** the signal heard along the route is compared with what the radio group's network predicts for every possible position. In simulation, half of the transmitters are found to within 3.5 m and 82 % to within 10 m, without knowing their power.
 - **Drone energy and battery model:** the energy a flight needs in a given wind ([how it works](reference/dlr/planner/ENERGY_MODEL.md)). Turns and stops cost energy too.
 
@@ -49,11 +49,13 @@ Compare the planners on 5 city tiles with simple stand-ins for wind and radio. T
 The full comparison uses simulated wind and the radio group's neural network. Unzip the [wind maps](https://github.com/gymnostar/Drone-Digi-Twin/releases/tag/wind-dev-2m-v1) into `wind/data/wind/`, then run all 135 test tiles and rewrite the figure above. It takes about an hour on 4 cores, plus the time to predict every radio map on the first run. To share the work between machines, see the first lines of [planner/run.py](planner/run.py):
 
 ```bash
-.venv/bin/pip install torch scikit-image
+.venv/bin/pip install torch scikit-image numba
 .venv/bin/python planner/run.py
 ```
 
 Flights slow down for corners and speed up again, which costs energy; add `--steady` to leave that out. Plans stay 1 m/s below the drone's top airspeed, because no wind map is exact. Add `--plan-wind log_law` to plan with a forecast and fly in the simulated wind. The figure above uses 8 m/s wind and 134 of the 135 tiles, because the wind simulation of `grid_0291` had not settled.
+
+The trained neural network is in `planner/results/policy.pt`, so `run.py` needs no training. To train it again (several hours on 4 cores), run the three stages in the first lines of [planner/train_policy.py](planner/train_policy.py). Its training tiles are in neither the test tiles nor the held-out city types.
 
 Measure how accurately the transmitters are located from the signal along the route. All tiles take about 6 hours on 4 cores, so start with 5:
 
@@ -83,7 +85,7 @@ Some of the HafenCity tests are skipped unless its data has been downloaded and 
 
 ## Roadmap
 
-- Train a reinforcement-learning planner and compare it with the classical ones.
+- Bring a single route of the neural network as close to the energy search as the best of 32.
 
 ## License
 
