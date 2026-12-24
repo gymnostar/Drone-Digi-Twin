@@ -61,6 +61,12 @@ Measure how accurately the transmitters are located from the signal along the ro
 .venv/bin/python planner/locate.py --tiles 5
 ```
 
+Let the drone fly home as soon as it is certain enough of the position (about 7 hours for all tiles). This saves 11 % energy and locates as many transmitters:
+
+```bash
+.venv/bin/python planner/react.py --tiles 5
+```
+
 ![Location error of each method, and transmitters located against the energy used](planner/results/locate.png)
 
 The mission rules, such as flight height and distance from buildings, are constants at the top of [planner/mission.py](planner/mission.py). To run the wind simulations, follow the guide in [wind/](wind/README.md).

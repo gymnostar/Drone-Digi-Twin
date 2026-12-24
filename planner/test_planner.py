@@ -11,6 +11,7 @@ import fields
 import locate
 import mission
 import planners
+import react
 import run
 import tiles
 
@@ -316,6 +317,35 @@ class Locate(unittest.TestCase):
         tile = tiles.Tile(tile.name, tile.surface, tile.building, tile.sources, np.zeros((128, 128)))
         grid = locate.possible_positions(tile)
         self.assertFalse(tile.building[tiles.cell(grid[:, 1]), tiles.cell(grid[:, 0])].any())
+
+
+class React(unittest.TestCase):
+    def setUp(self):
+        tile = city()
+        self.air = mission.Airspace(tile, 15.0)
+        self.belief = planners.Belief(self.air)
+        self.maps = fields.shadow_loss(tile, 15.0)[1]
+        self.sources = tile.sources
+
+    def test_certainty_grows_and_finds_the_transmitter(self):
+        """With perfect maps the drone is unsure before take-off and right after the route, and flies the route's energy."""
+        problem = planners.Problem(self.air, mission.heard(self.maps), self.belief.reachable)
+        route = planners.build(self.belief, planners.greedy(problem, self.belief))
+        wind = fields.WindMap(np.zeros((128, 128, 3)))
+        tracker = react.Tracker(self.sources, self.maps)
+        self.assertLess(tracker.guess()[1], 0.5)
+        k = int(problem.targets[0])
+        rows = react.fly(self.belief, wind, self.maps[k], tracker, route, np.inf, np.random.default_rng(0), False)
+        self.assertGreater(rows[-1][1], 0.9)
+        self.assertEqual(rows[-1][2], k)
+        self.assertAlmostEqual(rows[-1][0], mission.fly_with_turns(*route, mission.still_air)['energy_J'], places=4)
+
+    def test_hear_once_needs_less_than_three_points(self):
+        every = planners.Problem(self.air, mission.heard(self.maps), self.belief.reachable)
+        once = react.HearOnce(self.air, mission.heard(self.maps), self.belief.reachable)
+        chosen = planners.greedy_set(once, self.belief)
+        self.assertTrue(all(once.hears[k, chosen].any() for k in once.targets))
+        self.assertLess(len(chosen), len(planners.greedy_set(every, self.belief)))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,245 @@
+{
+ "settings": {
+  "NEAR_M": 10.0,
+  "MISFIT_SCALE": 15.0,
+  "SAMPLES": 80,
+  "REACH": 60,
+  "RETHINK_M": 20.0,
+  "HEARD_MARGIN": 3.0,
+  "WIDE_BUDGET": 1.8,
+  "METHODS": {
+   "fixed listed": [
+    "listed",
+    false,
+    1.1
+   ],
+   "stop listed": [
+    "listed",
+    false,
+    0.9
+   ],
+   "fixed wide": [
+    "wide",
+    false,
+    1.1
+   ],
+   "stop wide": [
+    "wide",
+    false,
+    0.95
+   ],
+   "replan wide": [
+    "wide",
+    true,
+    0.85
+   ]
+  }
+ },
+ "tiles": 134,
+ "results": {
+  "15 m": {
+   "fixed listed": {
+    "flights": 402,
+    "within_10_m": 0.801,
+    "energy_J": {
+     "mean": 6931.5224,
+     "median": 6391.0,
+     "p10": 4471.0,
+     "p90": 10140.0
+    },
+    "energy_to_listed_route": 1.0,
+    "error_m": {
+     "mean": 6.9139,
+     "median": 3.2,
+     "p10": 1.0,
+     "p90": 16.53
+    },
+    "heard": 388,
+    "stopped_early": 0,
+    "stopped_but_wrong": 0
+   },
+   "stop listed": {
+    "flights": 402,
+    "within_10_m": 0.7985,
+    "energy_J": {
+     "mean": 5941.301,
+     "median": 5557.0,
+     "p10": 3894.0,
+     "p90": 8761.1
+    },
+    "energy_to_listed_route": 0.8812,
+    "error_m": {
+     "mean": 7.099,
+     "median": 3.65,
+     "p10": 1.17,
+     "p90": 15.63
+    },
+    "heard": 388,
+    "stopped_early": 293,
+    "stopped_but_wrong": 25
+   },
+   "fixed wide": {
+    "flights": 402,
+    "within_10_m": 0.8756,
+    "energy_J": {
+     "mean": 8059.0746,
+     "median": 7832.0,
+     "p10": 5226.0,
+     "p90": 11357.0
+    },
+    "energy_to_listed_route": 1.1995,
+    "error_m": {
+     "mean": 5.8553,
+     "median": 2.9,
+     "p10": 1.0,
+     "p90": 10.95
+    },
+    "heard": 396,
+    "stopped_early": 0,
+    "stopped_but_wrong": 0
+   },
+   "stop wide": {
+    "flights": 402,
+    "within_10_m": 0.8607,
+    "energy_J": {
+     "mean": 6880.49,
+     "median": 6620.5,
+     "p10": 4568.2,
+     "p90": 9753.7
+    },
+    "energy_to_listed_route": 1.0459,
+    "error_m": {
+     "mean": 6.1662,
+     "median": 3.2,
+     "p10": 1.1,
+     "p90": 11.5
+    },
+    "heard": 396,
+    "stopped_early": 293,
+    "stopped_but_wrong": 22
+   },
+   "replan wide": {
+    "flights": 402,
+    "within_10_m": 0.8284,
+    "energy_J": {
+     "mean": 6637.2438,
+     "median": 5899.5,
+     "p10": 3839.4,
+     "p90": 9965.4
+    },
+    "energy_to_listed_route": 1.0084,
+    "error_m": {
+     "mean": 7.5503,
+     "median": 3.8,
+     "p10": 1.15,
+     "p90": 15.55
+    },
+    "heard": 396,
+    "stopped_early": 358,
+    "stopped_but_wrong": 42
+   }
+  },
+  "30 m": {
+   "fixed listed": {
+    "flights": 402,
+    "within_10_m": 0.806,
+    "energy_J": {
+     "mean": 5714.7164,
+     "median": 5477.5,
+     "p10": 4242.0,
+     "p90": 7469.0
+    },
+    "energy_to_listed_route": 1.0,
+    "error_m": {
+     "mean": 8.4881,
+     "median": 3.6,
+     "p10": 1.2,
+     "p90": 20.47
+    },
+    "heard": 394,
+    "stopped_early": 0,
+    "stopped_but_wrong": 0
+   },
+   "stop listed": {
+    "flights": 402,
+    "within_10_m": 0.7985,
+    "energy_J": {
+     "mean": 5369.6891,
+     "median": 5235.0,
+     "p10": 4143.1,
+     "p90": 6705.0
+    },
+    "energy_to_listed_route": 0.9538,
+    "error_m": {
+     "mean": 8.718,
+     "median": 3.8,
+     "p10": 1.2,
+     "p90": 20.91
+    },
+    "heard": 394,
+    "stopped_early": 234,
+    "stopped_but_wrong": 9
+   },
+   "fixed wide": {
+    "flights": 402,
+    "within_10_m": 0.8657,
+    "energy_J": {
+     "mean": 6461.6418,
+     "median": 6340.5,
+     "p10": 5053.0,
+     "p90": 7957.0
+    },
+    "energy_to_listed_route": 1.1591,
+    "error_m": {
+     "mean": 6.3192,
+     "median": 3.2,
+     "p10": 1.0,
+     "p90": 11.86
+    },
+    "heard": 400,
+    "stopped_early": 0,
+    "stopped_but_wrong": 0
+   },
+   "stop wide": {
+    "flights": 402,
+    "within_10_m": 0.8731,
+    "energy_J": {
+     "mean": 6098.1542,
+     "median": 6101.0,
+     "p10": 4676.7,
+     "p90": 7613.0
+    },
+    "energy_to_listed_route": 1.1004,
+    "error_m": {
+     "mean": 6.3613,
+     "median": 3.3,
+     "p10": 1.0,
+     "p90": 11.62
+    },
+    "heard": 400,
+    "stopped_early": 245,
+    "stopped_but_wrong": 9
+   },
+   "replan wide": {
+    "flights": 402,
+    "within_10_m": 0.8433,
+    "energy_J": {
+     "mean": 6772.7687,
+     "median": 6501.0,
+     "p10": 4156.4,
+     "p90": 9630.1
+    },
+    "energy_to_listed_route": 1.2242,
+    "error_m": {
+     "mean": 7.5462,
+     "median": 3.7,
+     "p10": 1.0,
+     "p90": 16.41
+    },
+    "heard": 400,
+    "stopped_early": 331,
+    "stopped_but_wrong": 32
+   }
+  }
+ }
+}
