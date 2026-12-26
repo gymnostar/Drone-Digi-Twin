@@ -16,8 +16,9 @@ It needs torch, scikit-image and numba, Henry's wind files in wind/data/wind (se
 Two scenarios, both with all 24 candidate sources: `main` is a 1 mW transmitter (heard down to -84 dB), `easy` a 100 mW
 one (-104 dB). The radio maps come from the radio group's neural network; --radio stand_in takes the simple rule that
 agrees best with the ray-traced maps at each limit. --heard-db runs one scenario of your own instead. The planners know
-the true wind unless --plan-wind log_law says that they only have a forecast. The CFD wind has one direction; the uniform
-wind takes the four directions in turn. Flights slow down for turns and stops (constants in mission.py).
+the true wind unless --plan-wind log_law says that they only have a forecast, or --plan-wind network that they have Henry's
+wind network (weights: see README.md). The CFD wind has one direction; the uniform wind takes the four directions in turn.
+Flights slow down for turns and stops (constants in mission.py).
 Radio check: only the 3 ray-traced stations. The strongest planner plans once on the ray-traced maps and once on each
 stand-in and on --radio; all flights are scored on the ray-traced maps.
 """

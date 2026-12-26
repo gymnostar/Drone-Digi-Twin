@@ -53,7 +53,7 @@ The full comparison uses simulated wind and the radio group's neural network. Un
 .venv/bin/python planner/run.py
 ```
 
-Flights slow down for corners and speed up again, which costs energy; add `--steady` to leave that out. Plans stay 1 m/s below the drone's top airspeed, because no wind map is exact. Add `--plan-wind log_law` to plan with a forecast and fly in the simulated wind. The figure above uses 8 m/s wind and 134 of the 135 tiles, because the wind simulation of `grid_0291` had not settled.
+Flights slow down for corners and speed up again, which costs energy; add `--steady` to leave that out. Plans stay 1 m/s below the drone's top airspeed, because no wind map is exact. Add `--plan-wind log_law` to plan with a forecast and fly in the simulated wind. Add `--plan-wind network` to plan with the wind that our neural network predicts, without a simulation; for that, save `dev_b16_d4_s0.pt` from the wind maps release as `wind/data/models/dev_b16_d4_s0/model.pt`. In 8 m/s wind these plans are as good as plans on the simulated map. In 14 m/s wind they cost at most 0.3 % more energy (median), but 18 of 268 flights exceed the drone's 20 m/s airspeed by up to 1.5 m/s, so check strong-wind plans in the simulation. The figure above uses 8 m/s wind and 134 of the 135 tiles, because the wind simulation of `grid_0291` had not settled.
 
 The trained neural network is in `planner/results/policy.pt`, so `run.py` needs no training. To train it again (several hours on 4 cores), run the three stages in the first lines of [planner/train_policy.py](planner/train_policy.py). Its training tiles are in neither the test tiles nor the held-out city types.
 

@@ -30,6 +30,7 @@ NETWORK_WEIGHTS = 'training/runs/architecture_comparison_60ep/rmt_large_s0/best.
 
 # wind
 U_REF, Z_REF, Z0 = 8.0, 60.0, 0.1   # m/s at 60 m (the value of reference/coverage_probe/headroom.py); roughness as in wind/case.py
+WIND_MODEL = 'dev_b16_d4_s0'        # Henry's wind network, from the release of the 2 m wind maps
 CFD_DIR = Path(__file__).resolve().parents[1] / 'wind/data/wind'
 DIRECTIONS = np.array([(1, 0), (0, -1), (-1, 0), (0, 1)], float)
 
@@ -114,9 +115,25 @@ def cfd(tile, altitude, direction, u_ref=U_REF, folder=CFD_DIR, prefix='ds_'):
         return d['wind'][plane].astype(float) * u_ref
 
 
+@lru_cache(maxsize=1)
+def _wind_model():
+    import torch
+    torch.set_num_threads(1)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from wind.api import WindModel
+    return WindModel(WIND_MODEL)
+
+
+def wind_network(tile, altitude, direction, u_ref=U_REF):
+    """The wind that Henry's network predicts from the building map, without a simulation. Needs torch and the released
+    weights as wind/data/models/<WIND_MODEL>/model.pt."""
+    plane = (15.0, 30.0, 45.0, 60.0).index(altitude)
+    return _wind_model().predict(tile.surface, tile.terrain, direction)[plane].astype(float) * u_ref
+
+
 STAND_INS = {'line_of_sight': line_of_sight, 'shadow_loss': shadow_loss}
 RADIOS = dict(STAND_INS, network=network)
-WINDS = {'log_law': log_law, 'cfd': cfd}
+WINDS = {'log_law': log_law, 'cfd': cfd, 'network': wind_network}
 
 
 class WindMap:
