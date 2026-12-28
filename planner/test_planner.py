@@ -8,6 +8,7 @@ from unittest import mock
 
 import numpy as np
 
+import drop_stops
 import fields
 import locate
 import mission
@@ -210,6 +211,16 @@ class Edges(unittest.TestCase):
             case.assert_called_once()
             with self.assertRaises(SystemExit):
                 run.kept_case(job, Path(d), dict(a=2))
+
+    def test_dropping_stops_never_costs_energy(self):
+        tile = city()
+        air, wind = mission.Airspace(tile, 15.0), fields.WindMap(fields.log_law(tile, 15.0, 0))
+        hears = mission.heard(fields.line_of_sight(tile, 15.0)[1])
+        belief = planners.Belief(air, wind)
+        before = mission.score(*planners.build(belief, planners.greedy(planners.Problem(air, hears, belief.reachable), belief)), hears, wind)
+        energy, _, complete = drop_stops.shortened(air, hears, wind)['greedy_dropped']
+        self.assertLessEqual(energy, before['energy_J'] + 1)
+        self.assertTrue(complete)
 
     def test_empty_radio_check(self):
         self.assertIsNone(run.spread([]))

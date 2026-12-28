@@ -47,7 +47,9 @@ LADDER = {
     'lawnmower_best': 'Lawnmower, better direction, wind-aware',
     'greedy_blind': 'Greedy, wind-blind',
     'greedy_wind': 'Greedy, wind-aware',
+    'greedy_dropped': 'Greedy, unneeded stops dropped',
     'fewest_stops': 'Fewest waypoints (integer program)',
+    'fewest_dropped': 'Fewest waypoints, unneeded dropped',
     'search_blind': 'Energy search, wind-blind',
     'energy_search': 'Energy search, wind-aware',
     'policy_one': 'Neural network, one route',
@@ -259,11 +261,24 @@ def settings(a, scenarios):
                 note='line_of_sight, shadow_loss and log_law are stand-ins, not simulated maps')
 
 
+def add_dropped_stops(summary, file):
+    """Put the energy of drop_stops.py into the summary, if `file` exists and has the same settings."""
+    dropped = json.loads(file.read_text()) if file.exists() else {}
+    if dropped.get('settings') != summary['settings']:
+        return
+    best = {(c['tile'], c['altitude']): c[REFERENCE][0] for c in summary['cases'] if c['scenario'] == 'main'}
+    for altitude, result in summary['results']['main'].items():
+        cases = [c for c in dropped['cases'] if f"{c['altitude']:g} m" == altitude]
+        for key in ('greedy_dropped', 'fewest_dropped'):
+            result['planners'][key] = dict(energy_ratio=spread([c[key][0] / best[c['tile'], c['altitude']] for c in cases]))
+
+
 def plot(summary, path):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     ink, muted, grid = '#0b0b0b', '#52514e', '#e1e0d9'
+    add_dropped_stops(summary, path.with_name('dropped_stops.json'))
     scenario = next(iter(summary['results']))
     results = summary['results'][scenario]
     altitudes = list(results)
@@ -276,9 +291,11 @@ def plot(summary, path):
     for k, h in enumerate(altitudes):
         table = results[h]['planners']
         dy = y + 0.16 * (len(altitudes) - 1 - 2 * k)
-        cover = [100 * table[p]['localised_fraction'] for p in ladder]
+        cover = [100 * table[p].get('localised_fraction', np.nan) for p in ladder]
         left.plot(cover, dy, 'o', color=tone[h], ms=7, label=f'drone at {h}')
         for v, at in zip(cover, dy):
+            if np.isnan(v):                                              # drop_stops.py only checks the targets
+                continue
             left.annotate(f'{v:.1f}', (v, at), (-7, 0), textcoords='offset points', va='center', ha='right', color=muted, fontsize=8)
         ratio = [table[p]['energy_ratio'] for p in ladder]
         mid.hlines(dy, [r['p10'] for r in ratio], [r['p90'] for r in ratio], color=tone[h], lw=2, alpha=0.45)

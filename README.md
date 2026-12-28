@@ -6,18 +6,21 @@ Given a map of building heights, the aim is to predict the wind and the radio si
 
 ![Transmitters located and energy used by each planner, with one example tile](planner/results/ladder.png)
 
+*Energy is relative to the energy search on the same tile, so 1.10 means 10 % more. "Unneeded stops dropped" lets the two simple planners also skip stops that the drone can do without because it listens while flying, as the energy search does. Those flights still locate every target; the exact share of the 24 was not measured.*
+
 ## Features
 
 - **Wind maps:** OpenFOAM simulations of the wind on 128 × 128 m city tiles, and a neural network that predicts it from the building map.
-- **Transmitter search:** classical planners, from a simple sweep to an energy search, and a neural network trained by imitation and reinforcement learning. On city tiles it has never seen, the best of 32 network routes takes 0.7 to 0.8 s to plan and uses 2 to 3 % more energy than the energy search, which takes 12 to 16 s (stopped early at the same quality, about 2 s). A single network route uses 9 to 14 % more.
+- **Transmitter search:** classical planners, from a simple sweep to an energy search, and a neural network trained by imitation and reinforcement learning. On city tiles it has never seen, the best of 32 network routes takes 0.7 to 0.8 s to plan and uses 2 to 3 % more energy than the energy search, which takes 12 to 16 s (stopped early at the same quality, about 2 s). A single network route uses 9 to 14 % more, about the same as the best simple planner once that also drops the stops it does not need (11 to 14 %).
 - **Locating transmitters:** the signal heard along the route is compared with what the radio group's network predicts for every possible position. In simulation, half of the transmitters are found to within 3.5 m and 82 % to within 10 m, without knowing their power.
+- **Tried on a real place:** the whole chain, from building map to located transmitters, on a piece of the DLR campus. With the drone at 15 m, 22 of 24 transmitters are found to within 10 m; at 30 m, 15 of 24. Wind and signal are simulated there too.
 - **Drone energy and battery model:** the energy a flight needs in a given wind ([how it works](reference/dlr/planner/ENERGY_MODEL.md)). Turns and stops cost energy too.
 
 ## Layout
 
 | Folder | What is in it |
 |---|---|
-| [planner/](planner/) | The flight planners for the city tiles, the mission rules, and the energy, battery and flight models. Start with `run.py`. |
+| [planner/](planner/) | The flight planners for the city tiles, the neural network planner, locating the transmitters, the mission rules, and the energy, battery and flight models. Start with `run.py`. |
 | [wind/](wind/README.md) | The wind simulations of the city tiles and the network that predicts them. |
 | [reference/](reference/README.md) | Earlier studies of Hamburg HafenCity and the DLR campus, kept because they explain the design choices. |
 
@@ -53,7 +56,7 @@ The full comparison uses simulated wind and the radio group's neural network. Un
 .venv/bin/python planner/run.py
 ```
 
-Flights slow down for corners and speed up again, which costs energy; add `--steady` to leave that out. Plans stay 1 m/s below the drone's top airspeed, because no wind map is exact. Add `--plan-wind log_law` to plan with a forecast and fly in the simulated wind. Add `--plan-wind network` to plan with the wind that our neural network predicts, without a simulation; for that, save `dev_b16_d4_s0.pt` from the wind maps release as `wind/data/models/dev_b16_d4_s0/model.pt`. In 8 m/s wind these plans are as good as plans on the simulated map. In 14 m/s wind they cost at most 0.3 % more energy (median), but 18 of 268 flights exceed the drone's 20 m/s airspeed by up to 1.5 m/s, so check strong-wind plans in the simulation. The figure above uses 8 m/s wind and 134 of the 135 tiles, because the wind simulation of `grid_0291` had not settled.
+Flights slow down for corners and speed up again, which costs energy; add `--steady` to leave that out. Plans stay 1 m/s below the drone's top airspeed, because no wind map is exact. Add `--plan-wind log_law` to plan with a forecast and fly in the simulated wind. Add `--plan-wind network` to plan with the wind that our neural network predicts, without a simulation; for that, save `dev_b16_d4_s0.pt` from the wind maps release as `wind/data/models/dev_b16_d4_s0/model.pt`. In 8 m/s wind these plans are as good as plans on the simulated map. In 14 m/s wind they cost at most 0.3 % more energy (median), but 18 of 268 flights exceed the drone's 20 m/s airspeed by up to 1.5 m/s, so check strong-wind plans in the simulation. The figure above uses 8 m/s wind and 134 of the 135 tiles, because the wind simulation of `grid_0291` had not settled. Its two rows with dropped stops come from [planner/drop_stops.py](planner/drop_stops.py).
 
 The trained neural network is in `planner/results/policy.pt`, so `run.py` needs no training. To train it again (several hours on 4 cores), run the three stages in the first lines of [planner/train_policy.py](planner/train_policy.py). Its training tiles are in neither the test tiles nor the held-out city types.
 
@@ -68,6 +71,8 @@ Let the drone fly home as soon as it is certain enough of the position (about 7 
 ```bash
 .venv/bin/python planner/react.py --tiles 5
 ```
+
+The steps for the DLR campus are in the first lines of [planner/demo.py](planner/demo.py).
 
 ![Location error of each method, and transmitters located against the energy used](planner/results/locate.png)
 
