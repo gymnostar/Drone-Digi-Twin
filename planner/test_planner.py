@@ -1,3 +1,4 @@
+import copy
 import itertools
 import json
 import tempfile
@@ -8,10 +9,16 @@ from unittest import mock
 import numpy as np
 
 import fields
+import locate
 import mission
 import planners
+import react
 import run
 import tiles
+try:
+    import policy
+except ImportError:
+    policy = None
 
 
 def city(seed=3, walls=6):
@@ -196,7 +203,8 @@ class Edges(unittest.TestCase):
 
     def test_finished_cases_are_kept(self):
         job = ('main', (-84.0, 'network'), 'made_up', 15.0, 0)
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(run, 'case', return_value=dict(x=np.float64(1.5))) as case:
+        with (tempfile.TemporaryDirectory() as d, mock.patch.object(run, 'policy', None),
+              mock.patch.object(run, 'case', return_value=dict(x=np.float64(1.5))) as case):
             for _ in range(2):
                 self.assertEqual(run.kept_case(job, Path(d), dict(a=1)), dict(x=1.5))
             case.assert_called_once()
@@ -289,6 +297,108 @@ class Planners(unittest.TestCase):
         best = min(planners.tour_cost(cost, t) for t in itertools.permutations(range(1, 7)))
         self.assertAlmostEqual(planners.tour_cost(cost, planners.exact_tour(cost)), best)
         self.assertGreaterEqual(planners.tour_cost(cost, planners.improved_tour(cost, list(range(1, 7)))), best - 1e-9)
+
+
+class Locate(unittest.TestCase):
+    def test_true_position_fits_best_at_any_power(self):
+        """With perfect predictions the best fit is the transmitter itself, also when its power is wrong by 10 dB."""
+        tile = city()
+        maps = fields.shadow_loss(tile, 15.0)[1]
+        path = np.array([(-60, -60, 15), (0, -60, 15), (0, 0, 15), (40, 40, 15)], float)
+        pts = mission.listen(path, np.zeros((1, 128, 128), bool))[0]
+        predicted = locate.along(maps, pts)
+        level = locate.measure(predicted[7], np.random.default_rng(0), noise=0.0)
+        self.assertGreater((~np.isnan(level)).sum(), 3)
+        self.assertEqual(int(locate.misfit(level, predicted).argmin()), 7)
+        self.assertAlmostEqual(float(locate.misfit(level, predicted)[7]), 0.0)
+        self.assertEqual(int(locate.misfit(level, predicted - 10, locate.ANY_POWER).argmin()), 7)
+
+    def test_silence_only_counts_against_loud_predictions(self):
+        silent = np.array([np.nan, np.nan])
+        predicted = np.array([[-120.0, -90.0], [-74.0, -90.0]])
+        np.testing.assert_allclose(locate.misfit(silent, predicted), [0.0, 5.0])
+
+    def test_possible_positions_are_on_open_ground(self):
+        tile = city()
+        tile = tiles.Tile(tile.name, tile.surface, tile.building, tile.sources, np.zeros((128, 128)))
+        grid = locate.possible_positions(tile)
+        self.assertFalse(tile.building[tiles.cell(grid[:, 1]), tiles.cell(grid[:, 0])].any())
+
+
+class React(unittest.TestCase):
+    def setUp(self):
+        tile = city()
+        self.air = mission.Airspace(tile, 15.0)
+        self.belief = planners.Belief(self.air)
+        self.maps = fields.shadow_loss(tile, 15.0)[1]
+        self.sources = tile.sources
+
+    def test_certainty_grows_and_finds_the_transmitter(self):
+        """With perfect maps the drone is unsure before take-off and right after the route, and flies the route's energy."""
+        problem = planners.Problem(self.air, mission.heard(self.maps), self.belief.reachable)
+        route = planners.build(self.belief, planners.greedy(problem, self.belief))
+        wind = fields.WindMap(np.zeros((128, 128, 3)))
+        tracker = react.Tracker(self.sources, self.maps)
+        self.assertLess(tracker.guess()[1], 0.5)
+        k = int(problem.targets[0])
+        rows = react.fly(self.belief, wind, self.maps[k], tracker, route, np.inf, np.random.default_rng(0), False)
+        self.assertGreater(rows[-1][1], 0.9)
+        self.assertEqual(rows[-1][2], k)
+        self.assertAlmostEqual(rows[-1][0], mission.fly_with_turns(*route, mission.still_air)['energy_J'], places=4)
+
+    def test_hear_once_needs_less_than_three_points(self):
+        every = planners.Problem(self.air, mission.heard(self.maps), self.belief.reachable)
+        once = react.HearOnce(self.air, mission.heard(self.maps), self.belief.reachable)
+        chosen = planners.greedy_set(once, self.belief)
+        self.assertTrue(all(once.hears[k, chosen].any() for k in once.targets))
+        self.assertLess(len(chosen), len(planners.greedy_set(every, self.belief)))
+
+
+@unittest.skipUnless(policy, 'needs torch and numba')
+class Policy(unittest.TestCase):
+    """The rules must hold for any weights, so an untrained network flies here."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tile = city()
+        cls.hears = mission.heard(fields.line_of_sight(cls.tile, 15.0)[1])
+        cls.wind = fields.WindMap(fields.log_law(cls.tile, 15.0, 0))
+        cls.belief = planners.Belief(mission.Airspace(cls.tile, 15.0), cls.wind)
+        cls.city = policy.City(cls.belief, cls.hears, cls.tile.sources)
+        policy.torch.manual_seed(0)
+        cls.network = policy.Policy()
+
+    def test_targets_agree_with_the_other_planners(self):
+        targets = planners.Problem(self.belief.air, self.hears).targets
+        self.assertGreater(len(targets), 15)
+        self.assertEqual(self.city.targets, sum(1 << int(k) for k in targets))
+
+    def test_a_finished_flight_has_heard_enough(self):
+        for f in policy.finish(self.network, self.city, [policy.Flight(self.city) for _ in range(8)], None):
+            stops = [0, *f.order, 0]
+            path = np.concatenate([self.city.leg(a, b)[0] for a, b in zip(stops[:-1], stops[1:])])
+            points, heard = mission.listen(path, self.hears)
+            self.assertTrue(all(mission.localisable(points[h]) for k, h in enumerate(heard) if self.city.targets >> k & 1))
+
+    def test_plan_localises_every_target_and_does_not_get_worse_with_more_routes(self):
+        energy = []
+        for routes in (1, 16):
+            order = policy.plan(self.network, self.belief, self.hears, self.tile.sources, routes)
+            flown = mission.score(*planners.build(self.belief, order), self.hears, self.wind)
+            self.assertTrue(flown['ok'][[k for k in range(24) if self.city.targets >> k & 1]].all())
+            energy.append(flown['energy_J'])
+        self.assertLess(energy[1], energy[0])
+
+    def test_mirrored_cities_look_the_same(self):
+        """A city seen in a mirror gives the same scores once the network is told to mirror it back."""
+        flip = np.diag([-1.0, 1.0])
+        other = copy.copy(self.city)
+        other.xy, other.wind = self.city.xy @ flip, self.city.wind @ flip
+        other.sources = self.city.sources * (-1, 1, 1)
+        view = policy.view_tensors([policy.Flight(self.city).view()], len(self.city.nodes))
+        with policy.torch.no_grad():
+            scores = [self.network(c, self.network.look(c), policy.torch.zeros(1, dtype=int), view)[0].numpy()
+                      for c in (policy.city_tensors([self.city]), policy.city_tensors([other], flip[None]))]
+        np.testing.assert_allclose(*scores, atol=1e-4)
 
 
 if __name__ == '__main__':

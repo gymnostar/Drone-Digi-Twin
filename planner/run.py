@@ -10,14 +10,15 @@
 
 Only the full run writes to results/; any other run saves nothing unless --out is given. With --cases every finished case
 is kept as one file, and an interrupted run continues where it stopped.
-It needs torch and scikit-image, Henry's wind files in wind/data/wind (see README.md), and downloads the tiles (about
+It needs torch, scikit-image and numba, Henry's wind files in wind/data/wind (see README.md), and downloads the tiles (about
 125 MB) and the network's weights to planner/data/. `--wind log_law --radio stand_in` needs neither torch nor wind files.
 
 Two scenarios, both with all 24 candidate sources: `main` is a 1 mW transmitter (heard down to -84 dB), `easy` a 100 mW
 one (-104 dB). The radio maps come from the radio group's neural network; --radio stand_in takes the simple rule that
 agrees best with the ray-traced maps at each limit. --heard-db runs one scenario of your own instead. The planners know
-the true wind unless --plan-wind log_law says that they only have a forecast. The CFD wind has one direction; the uniform
-wind takes the four directions in turn. Flights slow down for turns and stops (constants in mission.py).
+the true wind unless --plan-wind log_law says that they only have a forecast, or --plan-wind network that they have Henry's
+wind network (weights: see README.md). The CFD wind has one direction; the uniform wind takes the four directions in turn.
+Flights slow down for turns and stops (constants in mission.py).
 Radio check: only the 3 ray-traced stations. The strongest planner plans once on the ray-traced maps and once on each
 stand-in and on --radio; all flights are scored on the ray-traced maps.
 """
@@ -26,7 +27,7 @@ import json
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
-from functools import partial
+from functools import lru_cache, partial
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +36,10 @@ import fields
 import mission
 import planners
 import tiles
+try:
+    import policy
+except ImportError:                                                      # no torch or numba: only the classical planners
+    policy = None
 
 OUT = Path(__file__).resolve().parent / 'results'
 LADDER = {
@@ -45,6 +50,8 @@ LADDER = {
     'fewest_stops': 'Fewest waypoints (integer program)',
     'search_blind': 'Energy search, wind-blind',
     'energy_search': 'Energy search, wind-aware',
+    'policy_one': 'Neural network, one route',
+    'policy': 'Neural network, best of 32 routes',
 }
 REFERENCE = 'energy_search'
 SCENARIOS = {'main': (mission.HEARD_DB, 'line_of_sight'), 'easy': (-104.0, 'shadow_loss')}     # heard from (dB), radio map
@@ -84,6 +91,23 @@ def plan_all(air, hears, wind):
     return problem, out
 
 
+@lru_cache(maxsize=1)
+def network():
+    policy.torch.set_num_threads(1)                                      # one process per core already
+    return policy.load()
+
+
+def plan_learned(air, hears, wind, sources):
+    """Plans of the neural network, in the form of plan_all."""
+    model, out = network(), {}
+    for name, routes in (('policy_one', 1), ('policy', policy.ROUTES)):
+        start = time.perf_counter()
+        belief = planners.Belief(air, wind)
+        order = policy.plan(model, belief, hears, sources, routes)
+        out[name] = (belief, order, time.perf_counter() - start, {})
+    return out
+
+
 def agreement(mask, truth, legal):
     """How a stand-in 'heard' mask compares with the ray-traced one, over legal cells (cell counts)."""
     a, b = mask[:, legal], truth[:, legal]
@@ -96,13 +120,28 @@ def make_wind(name, prefix, tile, altitude, direction):
     return fields.WindMap(fields.WINDS[name](tile, altitude, direction, **extra))
 
 
+def scene(job, wind_name, plan_name, prefix):
+    """The tile, its airspace, where each source is heard, the true wind and the wind the planners know."""
+    _, (limit, radio), name, altitude, direction = job
+    tile = tiles.load(name)
+    wind, known = (make_wind(n, prefix, tile, altitude, direction) for n in (wind_name, plan_name))
+    return tile, mission.Airspace(tile, altitude), mission.heard(fields.RADIOS[radio](tile, altitude)[1], limit), wind, known
+
+
+def flown(plans, hears, wind, targets):
+    """The score of every plan."""
+    out = {}
+    for key, (belief, order, seconds, extra) in plans.items():
+        result = mission.score(*planners.build(belief, order), hears, wind)
+        complete = bool(result.pop('ok')[targets].all())
+        out[key] = dict(result, complete=complete, stops=len(order), plan_s=seconds, **extra)
+    return out
+
+
 def case(job, wind_name, plan_name, prefix, split='test'):
     """Everything about one tile at one altitude in one scenario; None if no source can be localised there."""
     scenario, (limit, radio), name, altitude, direction = job
-    tile = tiles.load(name)
-    air = mission.Airspace(tile, altitude)
-    wind, known = (make_wind(n, prefix, tile, altitude, direction) for n in (wind_name, plan_name))
-    hears = mission.heard(fields.RADIOS[radio](tile, altitude)[1], limit)
+    tile, air, hears, wind, known = scene(job, wind_name, plan_name, prefix)
     problem, plans = plan_all(air, hears, known)
     if not len(problem.targets):
         return None
@@ -110,12 +149,7 @@ def case(job, wind_name, plan_name, prefix, split='test'):
     possible = sum(mission.localisable(air.xyz[h, :2]) for h in hears[:, y, x])
     row = dict(scenario=scenario, tile=name, altitude=altitude, direction=direction, legal=float(air.legal.mean()), sources=len(hears),
                possible=int(possible), targets=len(problem.targets),
-               legal_cells_without_wind=int((air.legal & wind.missing).sum()), planners={})
-    for key, (belief, order, seconds, extra) in plans.items():
-        path, speeds = planners.build(belief, order)
-        result = mission.score(path, speeds, hears, wind)
-        complete = bool(result.pop('ok')[problem.targets].all())
-        row['planners'][key] = dict(result, complete=complete, stops=len(order), plan_s=seconds, **extra)
+               legal_cells_without_wind=int((air.legal & wind.missing).sum()), planners=flown(plans, hears, wind, problem.targets))
 
     # radio check on the 3 ray-traced stations
     stations, traced = fields.ray_traced(tile, altitude, split)
@@ -132,21 +166,32 @@ def case(job, wind_name, plan_name, prefix, split='test'):
     return row
 
 
+def with_network(row, job, split=None, **options):
+    """`row` with the flights of the neural network, if it has none yet and the network can run here."""
+    if not row or not policy or not policy.WEIGHTS.exists() or 'policy' in row['planners']:
+        return row
+    tile, air, hears, wind, known = scene(job, **options)
+    plans = plan_learned(air, hears, known, tile.sources)
+    targets = planners.Problem(air, hears, plans['policy'][0].reachable).targets
+    return dict(row, planners=row['planners'] | flown(plans, hears, wind, targets))
+
+
 def kept_case(job, folder, rules, **options):
-    """case(), but read from its file in `folder` if it is there and saved to it otherwise."""
+    """case() with the network's flights. With `folder`, what is missing in the case's file there is computed and saved."""
     if folder is None:
-        return case(job, **options)
+        return with_network(case(job, **options), job, **options)
     scenario, _, name, altitude, direction = job
     file = folder / f'{scenario}_{name}_{altitude:g}m_{direction}.json'
-    if not file.exists():
-        row = case(job, **options)
+    saved = json.loads(file.read_text()) if file.exists() else dict(settings=rules, row=case(job, **options))
+    if saved['settings'] != rules:
+        raise SystemExit(f'{file} was computed with other settings. Use a new --cases folder.')
+    row = with_network(saved['row'], job, **options)
+    if row is not saved['row'] or not file.exists():
         part = file.with_suffix(f'.part{os.getpid()}')
         part.write_text(json.dumps(dict(settings=rules, row=row), default=lambda v: v.tolist()))
         os.replace(part, file)
-    saved = json.loads(file.read_text())
-    if saved['settings'] != rules:
-        raise SystemExit(f'{file} was computed with other settings. Use a new --cases folder.')
-    return saved['row']
+        row = json.loads(file.read_text())['row']
+    return row
 
 
 def share(part, whole):
@@ -163,11 +208,11 @@ def spread(values):
 
 def summarise(rows):
     """Per altitude: one entry per planner (energy ratios are paired per tile against REFERENCE) and the radio check."""
-    out = {}
+    out, ladder = {}, [key for key in LADDER if all(key in r['planners'] for r in rows)]
     for altitude in sorted({r['altitude'] for r in rows}):
         rs = [r for r in rows if r['altitude'] == altitude]
         table = {}
-        for key in LADDER:
+        for key in ladder:
             p = [r['planners'][key] for r in rs]
             ratio = [a['energy_J'] / r['planners'][REFERENCE]['energy_J'] for a, r in zip(p, rs)]
             table[key] = dict(
@@ -226,27 +271,28 @@ def plot(summary, path):
     plt.rcParams.update({'font.size': 9, 'axes.edgecolor': muted, 'text.color': ink, 'axes.labelcolor': ink,
                          'xtick.color': muted, 'ytick.color': ink, 'axes.spines.top': False, 'axes.spines.right': False})
     fig, (left, mid, right) = plt.subplots(1, 3, figsize=(14, 4.9), width_ratios=(1.15, 1.5, 1.45), layout='constrained')
-    y = np.arange(len(LADDER))[::-1]
+    ladder = {key: label for key, label in LADDER.items() if key in results[altitudes[0]]['planners']}
+    y = np.arange(len(ladder))[::-1]
     for k, h in enumerate(altitudes):
         table = results[h]['planners']
         dy = y + 0.16 * (len(altitudes) - 1 - 2 * k)
-        cover = [100 * table[p]['localised_fraction'] for p in LADDER]
+        cover = [100 * table[p]['localised_fraction'] for p in ladder]
         left.plot(cover, dy, 'o', color=tone[h], ms=7, label=f'drone at {h}')
         for v, at in zip(cover, dy):
             left.annotate(f'{v:.1f}', (v, at), (-7, 0), textcoords='offset points', va='center', ha='right', color=muted, fontsize=8)
-        ratio = [table[p]['energy_ratio'] for p in LADDER]
+        ratio = [table[p]['energy_ratio'] for p in ladder]
         mid.hlines(dy, [r['p10'] for r in ratio], [r['p90'] for r in ratio], color=tone[h], lw=2, alpha=0.45)
         mid.plot([r['median'] for r in ratio], dy, 'o', color=tone[h], ms=7)
         for r, at in zip(ratio, dy):
             mid.annotate(f"{r['median']:.2f}", (r['p90'], at), (6, 0), textcoords='offset points', va='center', color=muted, fontsize=8)
-    left.set(yticks=y, yticklabels=LADDER.values(), xlim=(90, 100.4), xlabel='Sources localised, % of 24\n(mean; axis starts at 90)')
+    left.set(yticks=y, yticklabels=ladder.values(), xlim=(90, 100.4), xlabel='Sources localised, % of 24\n(mean; axis starts at 90)')
     left.legend(loc='upper center', bbox_to_anchor=(0.3, 1.13), ncols=2, frameon=False, handletextpad=0.2)
-    mid.set(yticks=y, yticklabels=[], xlabel='Flight energy relative to the last planner, same tile\n(dot: median, line: 10th to 90th percentile)')
+    mid.set(yticks=y, yticklabels=[], xlabel='Flight energy relative to the wind-aware energy search, same tile\n(dot: median, line: 10th to 90th percentile)')
     mid.axvline(1, color=muted, lw=0.8)
     for ax in (left, mid):
         ax.grid(axis='x', color=grid, lw=0.6)
         ax.set_axisbelow(True)
-        ax.set_ylim(-0.5, len(LADDER) - 0.5)
+        ax.set_ylim(-0.5, len(ladder) - 0.5)
         ax.tick_params(length=0)
 
     altitude = float(altitudes[0].split()[0])

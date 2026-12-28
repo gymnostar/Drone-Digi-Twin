@@ -54,6 +54,7 @@ __pycache__/
 # Figures and per-flight tables: the scripts rewrite them; the numbers stay in the summary JSON files
 *.png
 !/planner/results/ladder.png
+!/planner/results/locate.png
 !/wind/scaling/*.png
 /reference/dlr/wind_regression/report.html
 /reference/dlr/planner/results/plan_results.csv

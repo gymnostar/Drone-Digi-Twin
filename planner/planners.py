@@ -49,6 +49,8 @@ class Problem:
     def _triangle(self, s):
         return bool(self.T[np.ix_(s, s, s)].any())
 
+    enough = staticmethod(mission.localisable)                 # the same question for any points, not only sites
+
     def solved(self, k, chosen):
         """Source k is localisable from the chosen sites."""
         return self._triangle([i for i in chosen if self.hears[k, i]])
@@ -420,7 +422,7 @@ def trim(problem, belief, order):
 def heard_on_the_way(problem, path):
     """True if a flight along the path localises every target, counting what is heard between the stops too."""
     points, heard = mission.listen(path, problem.heard_map[problem.targets])
-    return all(mission.localisable(points[row]) for row in heard)
+    return all(problem.enough(points[row]) for row in heard)
 
 
 def energy_search(problem, belief, start, trimming=True):

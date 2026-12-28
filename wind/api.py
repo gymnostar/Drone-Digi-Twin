@@ -12,6 +12,7 @@ Internally the map is turned into the canonical frame (wind along +x), predicted
 rotation code as the dataset (verified exact).
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -26,7 +27,12 @@ from model import UNet  # noqa: E402
 
 class WindModel:
     def __init__(self, tag, device='cpu'):
-        cfg = json.loads((HERE / 'data/models' / tag / 'metrics.json').read_text())['config']
+        metrics = HERE / 'data/models' / tag / 'metrics.json'
+        if metrics.exists():
+            cfg = json.loads(metrics.read_text())['config']
+        else:                                            # released weights come alone; their name holds the size
+            base, depth = re.search(r'_b(\d+)_d(\d+)', tag).groups()
+            cfg = dict(base=int(base), depth=int(depth), no_skips='noskip' in tag)
         self.model = UNet(base=cfg['base'], depth=cfg['depth'], skips=not cfg['no_skips'])
         self.model.load_state_dict(torch.load(HERE / 'data/models' / tag / 'model.pt', map_location=device))
         self.model.eval().to(device)

@@ -1,0 +1,761 @@
+{
+ "settings": {
+  "SEARCH_GRID": 4,
+  "WALL_MARGIN": 2.0,
+  "ASSUMED_HEIGHT": 5.5,
+  "NOISE_DB": 3.0,
+  "SHADOW_M": 10.0,
+  "WORST_MISFIT": 25.0,
+  "POWER_RANGE": 20,
+  "HEARD_DB": -84.0,
+  "wind": "cfd dev_",
+  "tiles": 134
+ },
+ "results": {
+  "15 m": {
+   "grid_limit_m": {
+    "mean": 1.6066,
+    "median": 1.69,
+    "p10": 0.731,
+    "p90": 2.379
+   },
+   "routes": {
+    "search": {
+     "transmitters": 402,
+     "heard": 389,
+     "meet_the_rule": 360,
+     "energy_J": {
+      "mean": 6971.7239,
+      "median": 6453.5,
+      "p10": 4471.0,
+      "p90": 10137.0
+     },
+     "points": {
+      "mean": 230.2985,
+      "median": 220.0,
+      "p10": 153.0,
+      "p90": 318.0
+     },
+     "error_m": {
+      "network": {
+       "mean": 5.5089,
+       "median": 2.92,
+       "p10": 1.086,
+       "p90": 9.922
+      },
+      "network_any_power": {
+       "mean": 6.9816,
+       "median": 3.29,
+       "p10": 1.114,
+       "p90": 16.918
+      },
+      "loudest": {
+       "mean": 21.5944,
+       "median": 13.83,
+       "p10": 3.988,
+       "p90": 50.98
+      },
+      "free_space": {
+       "mean": 43.0094,
+       "median": 34.89,
+       "p10": 4.448,
+       "p90": 97.078
+      },
+      "free_space_any_power": {
+       "mean": 22.348,
+       "median": 15.2,
+       "p10": 4.068,
+       "p90": 50.682
+      },
+      "line_of_sight": {
+       "mean": 9.508,
+       "median": 4.88,
+       "p10": 1.772,
+       "p90": 21.546
+      },
+      "line_of_sight_any_power": {
+       "mean": 14.9512,
+       "median": 6.46,
+       "p10": 2.044,
+       "p90": 42.09
+      },
+      "3_points": {
+       "mean": 19.0608,
+       "median": 10.85,
+       "p10": 2.817,
+       "p90": 50.757
+      },
+      "3_points_any_power": {
+       "mean": 30.1391,
+       "median": 19.955,
+       "p10": 4.189,
+       "p90": 69.448
+      },
+      "5_points": {
+       "mean": 14.3062,
+       "median": 7.365,
+       "p10": 1.873,
+       "p90": 37.823
+      },
+      "5_points_any_power": {
+       "mean": 22.6614,
+       "median": 10.98,
+       "p10": 2.489,
+       "p90": 62.826
+      },
+      "10_points": {
+       "mean": 10.2892,
+       "median": 6.385,
+       "p10": 1.731,
+       "p90": 21.275
+      },
+      "10_points_any_power": {
+       "mean": 15.2998,
+       "median": 7.62,
+       "p10": 1.865,
+       "p90": 40.836
+      },
+      "30_points": {
+       "mean": 7.3254,
+       "median": 4.205,
+       "p10": 1.25,
+       "p90": 14.836
+      },
+      "30_points_any_power": {
+       "mean": 10.0292,
+       "median": 4.845,
+       "p10": 1.349,
+       "p90": 24.04
+      },
+      "after_0.1": {
+       "mean": 42.2825,
+       "median": 35.87,
+       "p10": 5.072,
+       "p90": 90.658
+      },
+      "after_0.2": {
+       "mean": 28.9521,
+       "median": 16.03,
+       "p10": 2.442,
+       "p90": 72.45
+      },
+      "after_0.3": {
+       "mean": 19.6065,
+       "median": 7.36,
+       "p10": 1.714,
+       "p90": 55.414
+      },
+      "after_0.4": {
+       "mean": 14.0828,
+       "median": 4.61,
+       "p10": 1.21,
+       "p90": 40.75
+      },
+      "after_0.5": {
+       "mean": 11.2201,
+       "median": 4.35,
+       "p10": 1.188,
+       "p90": 27.528
+      },
+      "after_0.6": {
+       "mean": 8.9724,
+       "median": 3.99,
+       "p10": 1.138,
+       "p90": 23.084
+      },
+      "after_0.7": {
+       "mean": 7.2357,
+       "median": 3.665,
+       "p10": 1.01,
+       "p90": 17.089
+      },
+      "after_0.8": {
+       "mean": 7.4089,
+       "median": 3.365,
+       "p10": 1.13,
+       "p90": 18.295
+      },
+      "after_0.9": {
+       "mean": 7.2915,
+       "median": 3.295,
+       "p10": 1.134,
+       "p90": 18.759
+      },
+      "after_1": {
+       "mean": 7.0191,
+       "median": 3.3,
+       "p10": 1.114,
+       "p90": 16.918
+      },
+      "no_noise": {
+       "mean": 5.7552,
+       "median": 2.625,
+       "p10": 0.933,
+       "p90": 12.839
+      },
+      "noise_6": {
+       "mean": 7.426,
+       "median": 3.91,
+       "p10": 1.21,
+       "p90": 18.706
+      },
+      "fading_6": {
+       "mean": 10.9842,
+       "median": 5.59,
+       "p10": 1.38,
+       "p90": 27.487
+      }
+     },
+     "error_m_against_the_rule": {
+      "mean": 17.5676,
+      "median": 8.97,
+      "p10": 3.466,
+      "p90": 39.71
+     },
+     "within_10_m": 0.8184,
+     "error_m_by_view": {
+      "in_view": {
+       "transmitters": 321,
+       "network": {
+        "mean": 4.4554,
+        "median": 2.8,
+        "p10": 1.07,
+        "p90": 7.88
+       },
+       "network_any_power": {
+        "mean": 5.8507,
+        "median": 2.98,
+        "p10": 1.09,
+        "p90": 11.82
+       },
+       "loudest": {
+        "mean": 17.6809,
+        "median": 11.74,
+        "p10": 3.72,
+        "p90": 42.56
+       }
+      },
+      "hidden": {
+       "transmitters": 68,
+       "network": {
+        "mean": 10.4824,
+        "median": 4.31,
+        "p10": 1.247,
+        "p90": 36.089
+       },
+       "network_any_power": {
+        "mean": 12.3201,
+        "median": 6.39,
+        "p10": 1.25,
+        "p90": 33.269
+       },
+       "loudest": {
+        "mean": 40.0684,
+        "median": 37.69,
+        "p10": 10.684,
+        "p90": 74.232
+       }
+      }
+     },
+     "right_candidate": 0.9563,
+     "within_10_m_after": {
+      "0.1": 0.0846,
+      "0.2": 0.2438,
+      "0.3": 0.4254,
+      "0.4": 0.5846,
+      "0.5": 0.6841,
+      "0.6": 0.7313,
+      "0.7": 0.796,
+      "0.8": 0.8035,
+      "0.9": 0.8085,
+      "1": 0.8184
+     }
+    },
+    "all_stops": {
+     "transmitters": 402,
+     "heard": 387,
+     "meet_the_rule": 362,
+     "energy_J": {
+      "mean": 7627.6418,
+      "median": 7018.5,
+      "p10": 4884.0,
+      "p90": 11152.0
+     },
+     "points": {
+      "mean": 246.5896,
+      "median": 232.5,
+      "p10": 165.0,
+      "p90": 341.0
+     },
+     "error_m": {
+      "network": {
+       "mean": 4.9478,
+       "median": 2.89,
+       "p10": 1.022,
+       "p90": 9.064
+      },
+      "network_any_power": {
+       "mean": 6.106,
+       "median": 3.12,
+       "p10": 1.082,
+       "p90": 12.716
+      }
+     },
+     "error_m_against_the_rule": {
+      "mean": 14.698,
+      "median": 9.87,
+      "p10": 3.268,
+      "p90": 36.786
+     },
+     "within_10_m": 0.8308
+    },
+    "greedy": {
+     "transmitters": 402,
+     "heard": 389,
+     "meet_the_rule": 370,
+     "energy_J": {
+      "mean": 10470.6343,
+      "median": 10219.5,
+      "p10": 6585.0,
+      "p90": 14115.0
+     },
+     "points": {
+      "mean": 304.9328,
+      "median": 300.5,
+      "p10": 201.0,
+      "p90": 416.0
+     },
+     "error_m": {
+      "network": {
+       "mean": 4.786,
+       "median": 2.75,
+       "p10": 0.93,
+       "p90": 7.312
+      },
+      "network_any_power": {
+       "mean": 5.19,
+       "median": 2.93,
+       "p10": 0.93,
+       "p90": 9.64
+      }
+     },
+     "error_m_against_the_rule": {
+      "mean": 19.94,
+      "median": 12.68,
+      "p10": 2.222,
+      "p90": 55.068
+     },
+     "within_10_m": 0.8731
+    },
+    "lawnmower": {
+     "transmitters": 402,
+     "heard": 400,
+     "meet_the_rule": 392,
+     "energy_J": {
+      "mean": 34332.3955,
+      "median": 33603.0,
+      "p10": 26303.0,
+      "p90": 43557.0
+     },
+     "points": {
+      "mean": 927.2164,
+      "median": 899.5,
+      "p10": 720.0,
+      "p90": 1149.0
+     },
+     "error_m": {
+      "network": {
+       "mean": 3.2349,
+       "median": 2.27,
+       "p10": 0.819,
+       "p90": 5.304
+      },
+      "network_any_power": {
+       "mean": 3.9018,
+       "median": 2.36,
+       "p10": 0.86,
+       "p90": 7.667
+      }
+     },
+     "error_m_against_the_rule": {
+      "mean": 14.35,
+      "median": 10.475,
+      "p10": 2.69,
+      "p90": 28.797
+     },
+     "within_10_m": 0.9229
+    }
+   }
+  },
+  "30 m": {
+   "grid_limit_m": {
+    "mean": 1.6066,
+    "median": 1.69,
+    "p10": 0.731,
+    "p90": 2.379
+   },
+   "routes": {
+    "search": {
+     "transmitters": 402,
+     "heard": 393,
+     "meet_the_rule": 377,
+     "energy_J": {
+      "mean": 5719.2761,
+      "median": 5491.0,
+      "p10": 4285.0,
+      "p90": 7563.0
+     },
+     "points": {
+      "mean": 191.5224,
+      "median": 186.5,
+      "p10": 136.0,
+      "p90": 245.0
+     },
+     "error_m": {
+      "network": {
+       "mean": 5.6267,
+       "median": 3.24,
+       "p10": 1.074,
+       "p90": 9.586
+      },
+      "network_any_power": {
+       "mean": 8.3517,
+       "median": 3.44,
+       "p10": 1.096,
+       "p90": 19.662
+      },
+      "loudest": {
+       "mean": 28.3538,
+       "median": 21.3,
+       "p10": 6.58,
+       "p90": 60.3
+      },
+      "free_space": {
+       "mean": 41.4258,
+       "median": 31.62,
+       "p10": 7.918,
+       "p90": 89.902
+      },
+      "free_space_any_power": {
+       "mean": 29.7706,
+       "median": 23.36,
+       "p10": 6.242,
+       "p90": 62.888
+      },
+      "line_of_sight": {
+       "mean": 11.788,
+       "median": 5.68,
+       "p10": 1.544,
+       "p90": 27.784
+      },
+      "line_of_sight_any_power": {
+       "mean": 16.5088,
+       "median": 7.11,
+       "p10": 1.512,
+       "p90": 50.024
+      },
+      "3_points": {
+       "mean": 27.4742,
+       "median": 18.08,
+       "p10": 4.536,
+       "p90": 63.56
+      },
+      "3_points_any_power": {
+       "mean": 42.8917,
+       "median": 36.07,
+       "p10": 6.06,
+       "p90": 94.05
+      },
+      "5_points": {
+       "mean": 22.2545,
+       "median": 12.34,
+       "p10": 2.586,
+       "p90": 52.432
+      },
+      "5_points_any_power": {
+       "mean": 35.0599,
+       "median": 23.84,
+       "p10": 4.074,
+       "p90": 86.83
+      },
+      "10_points": {
+       "mean": 15.9475,
+       "median": 7.74,
+       "p10": 1.886,
+       "p90": 41.942
+      },
+      "10_points_any_power": {
+       "mean": 24.5334,
+       "median": 14.13,
+       "p10": 2.18,
+       "p90": 62.112
+      },
+      "30_points": {
+       "mean": 11.2176,
+       "median": 4.95,
+       "p10": 1.302,
+       "p90": 25.992
+      },
+      "30_points_any_power": {
+       "mean": 14.8113,
+       "median": 6.57,
+       "p10": 1.456,
+       "p90": 41.516
+      },
+      "after_0.1": {
+       "mean": 58.2073,
+       "median": 53.31,
+       "p10": 10.635,
+       "p90": 107.265
+      },
+      "after_0.2": {
+       "mean": 40.0499,
+       "median": 33.72,
+       "p10": 3.845,
+       "p90": 90.705
+      },
+      "after_0.3": {
+       "mean": 26.1832,
+       "median": 11.82,
+       "p10": 1.836,
+       "p90": 73.422
+      },
+      "after_0.4": {
+       "mean": 20.4763,
+       "median": 7.635,
+       "p10": 1.312,
+       "p90": 60.823
+      },
+      "after_0.5": {
+       "mean": 15.3188,
+       "median": 5.285,
+       "p10": 1.145,
+       "p90": 46.1
+      },
+      "after_0.6": {
+       "mean": 11.9884,
+       "median": 3.93,
+       "p10": 1.078,
+       "p90": 31.341
+      },
+      "after_0.7": {
+       "mean": 9.8627,
+       "median": 4.01,
+       "p10": 1.141,
+       "p90": 24.247
+      },
+      "after_0.8": {
+       "mean": 9.0396,
+       "median": 3.6,
+       "p10": 1.122,
+       "p90": 21.886
+      },
+      "after_0.9": {
+       "mean": 8.5955,
+       "median": 3.36,
+       "p10": 1.164,
+       "p90": 19.662
+      },
+      "after_1": {
+       "mean": 8.3394,
+       "median": 3.36,
+       "p10": 1.096,
+       "p90": 19.662
+      },
+      "no_noise": {
+       "mean": 6.8572,
+       "median": 2.86,
+       "p10": 0.978,
+       "p90": 13.768
+      },
+      "noise_6": {
+       "mean": 11.3863,
+       "median": 4.3,
+       "p10": 1.252,
+       "p90": 31.63
+      },
+      "fading_6": {
+       "mean": 17.0773,
+       "median": 6.81,
+       "p10": 1.544,
+       "p90": 51.928
+      }
+     },
+     "error_m_against_the_rule": {
+      "mean": 29.8788,
+      "median": 12.44,
+      "p10": 2.095,
+      "p90": 82.015
+     },
+     "within_10_m": 0.8209,
+     "error_m_by_view": {
+      "in_view": {
+       "transmitters": 347,
+       "network": {
+        "mean": 4.7246,
+        "median": 3.1,
+        "p10": 1.034,
+        "p90": 8.836
+       },
+       "network_any_power": {
+        "mean": 6.5961,
+        "median": 3.21,
+        "p10": 1.034,
+        "p90": 12.704
+       },
+       "loudest": {
+        "mean": 26.5113,
+        "median": 19.98,
+        "p10": 6.08,
+        "p90": 55.7
+       }
+      },
+      "hidden": {
+       "transmitters": 46,
+       "network": {
+        "mean": 12.432,
+        "median": 4.29,
+        "p10": 1.435,
+        "p90": 29.09
+       },
+       "network_any_power": {
+        "mean": 21.5948,
+        "median": 5.725,
+        "p10": 1.375,
+        "p90": 65.535
+       },
+       "loudest": {
+        "mean": 42.253,
+        "median": 45.135,
+        "p10": 8.395,
+        "p90": 69.92
+       }
+      }
+     },
+     "right_candidate": 0.9618,
+     "within_10_m_after": {
+      "0.1": 0.0473,
+      "0.2": 0.1617,
+      "0.3": 0.3905,
+      "0.4": 0.5174,
+      "0.5": 0.6567,
+      "0.6": 0.7313,
+      "0.7": 0.7687,
+      "0.8": 0.8035,
+      "0.9": 0.8085,
+      "1": 0.8209
+     }
+    },
+    "all_stops": {
+     "transmitters": 402,
+     "heard": 394,
+     "meet_the_rule": 384,
+     "energy_J": {
+      "mean": 6153.6418,
+      "median": 5949.5,
+      "p10": 4401.0,
+      "p90": 8307.0
+     },
+     "points": {
+      "mean": 201.6567,
+      "median": 196.0,
+      "p10": 140.0,
+      "p90": 263.0
+     },
+     "error_m": {
+      "network": {
+       "mean": 5.4828,
+       "median": 3.2,
+       "p10": 0.982,
+       "p90": 9.663
+      },
+      "network_any_power": {
+       "mean": 7.1559,
+       "median": 3.215,
+       "p10": 1.028,
+       "p90": 15.555
+      }
+     },
+     "error_m_against_the_rule": {
+      "mean": 13.25,
+      "median": 6.885,
+      "p10": 2.809,
+      "p90": 33.708
+     },
+     "within_10_m": 0.8308
+    },
+    "greedy": {
+     "transmitters": 402,
+     "heard": 396,
+     "meet_the_rule": 389,
+     "energy_J": {
+      "mean": 8885.8209,
+      "median": 8541.5,
+      "p10": 6453.0,
+      "p90": 11740.0
+     },
+     "points": {
+      "mean": 258.9776,
+      "median": 247.0,
+      "p10": 198.0,
+      "p90": 343.0
+     },
+     "error_m": {
+      "network": {
+       "mean": 5.0114,
+       "median": 2.925,
+       "p10": 0.955,
+       "p90": 8.93
+      },
+      "network_any_power": {
+       "mean": 5.8913,
+       "median": 3.135,
+       "p10": 1.04,
+       "p90": 10.06
+      }
+     },
+     "error_m_against_the_rule": {
+      "mean": 12.7486,
+      "median": 7.21,
+      "p10": 2.35,
+      "p90": 29.658
+     },
+     "within_10_m": 0.8831
+    },
+    "lawnmower": {
+     "transmitters": 402,
+     "heard": 402,
+     "meet_the_rule": 402,
+     "energy_J": {
+      "mean": 34446.7612,
+      "median": 34457.5,
+      "p10": 28059.0,
+      "p90": 39183.0
+     },
+     "points": {
+      "mean": 903.8881,
+      "median": 899.5,
+      "p10": 780.0,
+      "p90": 1018.0
+     },
+     "error_m": {
+      "network": {
+       "mean": 3.3781,
+       "median": 2.45,
+       "p10": 0.86,
+       "p90": 6.875
+      },
+      "network_any_power": {
+       "mean": 3.4804,
+       "median": 2.46,
+       "p10": 0.861,
+       "p90": 7.077
+      }
+     },
+     "error_m_against_the_rule": null,
+     "within_10_m": 0.9453
+    }
+   }
+  }
+ }
+}
