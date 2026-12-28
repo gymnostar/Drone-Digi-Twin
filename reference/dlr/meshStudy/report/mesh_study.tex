@@ -1,0 +1,110 @@
+% Support sheet for the meeting (not a report): pictures + short notes.
+% Build with:  sh reference/dlr/meshStudy/report/build.sh   (tables and pictures are regenerated from the runs)
+% The full report version is in git history (commit 0c8cfe9).
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=2pt,leftmargin=1.2em}
+\graphicspath{{fig/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\pagestyle{empty}
+
+\newcommand{\pic}[2]{\IfFileExists{fig/#2}{\includegraphics[width=#1]{#2}}{\fbox{\texttt{\detokenize{#2}} missing}}}
+% generated tables carry long report-style captions: drop them here
+\newcommand{\nocaptions}{\renewcommand{\caption}[2][]{}}
+
+\begin{document}
+
+{\Large\bfseries Mesh Independence Study, DLR Campus}
+
+\vspace{0.6em}
+West wind, 5\,m/s at 10\,m. Steady RANS $k$--$\varepsilon$ (OpenFOAM \texttt{simpleFoam}).
+Three meshes: only the cells inside the red box change, \textbf{4\,m $\to$ 2\,m $\to$ 1\,m}.
+Everything else (domain, inflow, solver, probes) is identical.
+
+\begin{center}\pic{0.8\textwidth}{box_topview.png}\end{center}
+\begin{itemize}
+  \item Box around the building with the DLR weather station on it (position known to $\pm$50\,m, the box covers it).
+  \item 4 probe lines, each at several heights: \textbf{upstream} (control, should not change),
+        \textbf{gap} between buildings, \textbf{wake} behind the building, \textbf{station} above the roof.
+\end{itemize}
+
+\newpage
+\begin{center}
+\pic{0.325\textwidth}{mesh_slice_coarse.png}\hfill
+\pic{0.325\textwidth}{mesh_slice_medium.png}\hfill
+\pic{0.325\textwidth}{mesh_slice_fine.png}
+
+\vspace{0.4em}
+\pic{0.9\textwidth}{mesh_vertical_fine.png}
+\end{center}
+\begin{itemize}
+  \item Top: horizontal cut 7\,m above ground, coarse / medium / fine. Bottom: vertical cut through the station, fine mesh.
+  \item 1.19\,M $\to$ 1.28\,M $\to$ 2.07\,M cells. Refining only a box keeps the fine mesh affordable (1\,m everywhere would be tens of millions).
+\end{itemize}
+
+\newpage
+\begin{center}
+\pic{0.325\textwidth}{wind_slice_coarse.png}\hfill
+\pic{0.325\textwidth}{wind_slice_medium.png}\hfill
+\pic{0.325\textwidth}{wind_slice_fine.png}
+
+\vspace{0.4em}
+\pic{\textwidth}{mesh_study_profiles.png}
+\end{center}
+\begin{itemize}
+  \item Same flow pattern on all three meshes; the finer mesh sharpens the slow pockets behind the buildings.
+  \item Profiles: \textbf{above $\sim$20\,m the three curves sit on top of each other}; the differences are near the ground between buildings.
+  \item Upstream curves are identical: the control behaves.
+\end{itemize}
+
+\newpage
+\begin{center}
+\pic{\textwidth}{mesh_study_convergence.png}
+
+\pic{\textwidth}{residuals.png}
+\end{center}
+\begin{itemize}
+  \item Probe values go flat: every run converged (probe change $<$0.01\,\% over the last 100 iterations).
+  \item Fine mesh was run to 2000 iterations because its residuals were still falling at 1000; the probe values did not move.
+  \item Medium: residuals plateau higher (p $\approx 8\times10^{-4}$) but its probes are flat.
+\end{itemize}
+
+\newpage
+{\small\nocaptions
+\begin{center}
+\input{tab_quality.tex}
+
+\vspace{0.8em}
+\input{tab_convergence.tex}
+\end{center}}
+\begin{itemize}
+  \item One failed check on every mesh: a few highly skewed faces (5, 5, 7) at building edges, where cells are snapped to the geometry.
+        All outside the box on coarse and medium; on fine one is inside the box, 31\,m from the nearest probe.
+  \item No invalid cells, non-orthogonality below 70\textdegree.
+\end{itemize}
+
+\newpage
+{\small\nocaptions\input{tables_appendix.tex}}
+\begin{itemize}
+  \item \textbf{20\,m and above: mesh-independent} (2\,m $\to$ 1\,m changes below 1\,\%; gap 20\,m: $-$4.8\,\%).
+  \item \textbf{Below $\sim$15\,m between buildings: still changing} by up to 13--15\,\% (about 0.35\,m/s), so 1\,m is not yet proven enough there.
+  \item Pressure drop upstream $\to$ wake is tiny (0.17 / 0.46 / 0.72\,Pa against a dynamic pressure of about 15\,Pa), so it is a poor indicator here.
+  \item GCI = error band on the fine value; ``osc.'' = values go up then down, so no GCI.
+\end{itemize}
+
+\vspace{0.5em}
+\textbf{Takeaway.} 2\,m cells are enough for flight above the roofs. Near the ground between buildings,
+the result still depends on the mesh at 1\,m.
+
+\textbf{Next.} Repeat medium and fine for the prevailing south-west wind (EDMO: SW 23.5\,\%, W 17.4\,\%);
+try a finer box (0.5\,m) or second-order schemes near the ground; then the turbine and the sensor comparison.
+
+\end{document}
