@@ -158,6 +158,13 @@ class Turns(unittest.TestCase):
             slower = mission.fly_with_turns(path, speeds, lambda pts: wind.velocity(pts)[0], top=mission.flight.V_AIR_MAX - 1.0)
             self.assertEqual(slower['over_airspeed'], not kept)
 
+    def test_strong_wind_lowers_the_planned_airspeed_on_the_predicted_wind_only(self):
+        with mock.patch.object(mission, 'AIRSPEED_MARGIN', 1.0), mock.patch.object(fields, 'U_REF', 8.0):
+            for speed, plan_wind, margin in ((8.0, 'network', 1.0), (11.0, 'network', 1.0), (14.0, 'network', 3.0), (14.0, 'cfd', 1.0)):
+                for _ in range(2):                                       # the main process and then its workers
+                    run.set_flight(True, speed, plan_wind)
+                self.assertAlmostEqual(mission.AIRSPEED_MARGIN, margin)
+
     def test_stops_that_listening_on_the_way_makes_needless_are_dropped(self):
         air = mission.Airspace(city(), 15.0)
         problem, belief = planners.Problem(air, np.ones((1, 128, 128), bool)), planners.Belief(air)

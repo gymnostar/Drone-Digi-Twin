@@ -56,11 +56,15 @@ LADDER = {
     'policy': 'Neural network, best of 32 routes',
 }
 REFERENCE = 'energy_search'
+MARGIN = mission.AIRSPEED_MARGIN
 SCENARIOS = {'main': (mission.HEARD_DB, 'line_of_sight'), 'easy': (-104.0, 'shadow_loss')}     # heard from (dB), radio map
 
 
-def set_turn_cost(on):
-    mission.TURN_COST = on                                               # also run in every worker process
+def set_flight(turn_cost, wind_speed=fields.U_REF, plan_wind=None):
+    """Settings that hold for a whole run; also called in every worker process."""
+    mission.TURN_COST, fields.U_REF = turn_cost, wind_speed
+    extra = max(0.0, wind_speed - mission.STRONG_WIND) if plan_wind == 'network' else 0.0     # its error grows with the wind
+    mission.AIRSPEED_MARGIN = MARGIN + mission.EXTRA_MARGIN * extra
 
 
 def plan_all(air, hears, wind):
@@ -119,7 +123,7 @@ def agreement(mask, truth, legal):
 
 def make_wind(name, prefix, tile, altitude, direction):
     extra = dict(prefix=prefix) if name == 'cfd' else {}
-    return fields.WindMap(fields.WINDS[name](tile, altitude, direction, **extra))
+    return fields.WindMap(fields.WINDS[name](tile, altitude, direction, u_ref=fields.U_REF, **extra))
 
 
 def scene(job, wind_name, plan_name, prefix):
@@ -316,7 +320,7 @@ def plot(summary, path):
     tile = tiles.load(summary['example_tile'])
     air = mission.Airspace(tile, altitude)
     s = summary['settings']
-    set_turn_cost(s.get('TURN_COST', False))
+    set_flight(s.get('TURN_COST', False), s.get('U_REF', fields.U_REF), s['planned_wind'])
     wind, known = (make_wind(n, s['wind_prefix'], tile, altitude, 0) for n in (s['wind'], s['planned_wind']))
     radio, limit = s['scenarios'][scenario]['radio'], s['scenarios'][scenario]['heard_db']
     hears = mission.heard(fields.RADIOS[radio](tile, altitude)[1], limit)
@@ -351,6 +355,7 @@ def main():
                     help='radio map to plan and score with (stand_in: the one that suits each scenario best)')
     ap.add_argument('--wind', choices=fields.WINDS, default='cfd', help='the wind the drone flies in')
     ap.add_argument('--plan-wind', choices=fields.WINDS, help='the wind the planners know (default: same as --wind)')
+    ap.add_argument('--wind-speed', type=float, default=fields.U_REF, help='m/s at 60 m')
     ap.add_argument('--prefix', default='dev_', help='file prefix of the CFD wind set')
     ap.add_argument('--steady', action='store_true', help='turns and stops cost nothing')
     ap.add_argument('--jobs', type=int, default=4)
@@ -362,12 +367,12 @@ def main():
     if a.part and not a.cases:
         ap.error('--part needs --cases')
     a.plan_wind = a.plan_wind or a.wind
-    set_turn_cost(not a.steady)
+    set_flight(not a.steady, a.wind_speed, a.plan_wind)
     stand_in = a.radio == 'stand_in'
     scenarios = {k: (limit, radio if stand_in else a.radio) for k, (limit, radio) in SCENARIOS.items()}
     if a.heard_db is not None:
         scenarios = {'custom': (a.heard_db, 'line_of_sight' if stand_in else a.radio)}
-    published = all(getattr(a, k) == ap.get_default(k) for k in ('split', 'altitudes', 'heard_db', 'radio', 'wind', 'prefix', 'tiles', 'steady'))
+    published = all(getattr(a, k) == ap.get_default(k) for k in ('split', 'altitudes', 'heard_db', 'radio', 'wind', 'prefix', 'tiles', 'steady', 'wind_speed'))
     published = published and a.plan_wind == a.wind
     out = a.out or (OUT if a.plot or published else None)               # any other run must not replace the published results
     if a.plot:
@@ -398,7 +403,7 @@ def main():
         a.cases.mkdir(parents=True, exist_ok=True)
     rules = json.loads(json.dumps(settings(a, scenarios)))
     start = time.time()
-    with ProcessPoolExecutor(a.jobs, initializer=set_turn_cost, initargs=(not a.steady,)) as pool:
+    with ProcessPoolExecutor(a.jobs, initializer=set_flight, initargs=(not a.steady, a.wind_speed, a.plan_wind)) as pool:
         rows = [r for r in pool.map(partial(kept_case, folder=a.cases, rules=rules, wind_name=a.wind, plan_name=a.plan_wind,
                                             prefix=a.prefix, split=a.split), jobs) if r]
     print(f'{len(rows)} cases in {time.time() - start:.0f} s')

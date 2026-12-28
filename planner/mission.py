@@ -31,6 +31,8 @@ DRONE, PACK = energy.ZENG2019, battery.PACK_6S_5000
 TURN_COST = True                 # False: turns and stops cost nothing, the drone always cruises (run.py --steady)
 ACCELERATION = 3.0               # m/s^2 along the track, the default of the PX4 autopilot in missions (MPC_ACC_HOR)
 AIRSPEED_MARGIN = 1.0            # m/s that every plan stays below the top airspeed, because no wind map is exact
+STRONG_WIND = 11.0               # m/s at 60 m; above it, plans on the wind network's map need a larger margin
+EXTRA_MARGIN = 2 / 3             # m/s more for every m/s of wind above that: 3 m/s in all at 14 m/s, the strongest wind tested
 CORNER_CUT = 1.0                 # m, how far the drone may round off a corner; the CLEARANCE leaves room for it
 
 ROUTE_GRID = 4                   # m between lattice nodes used for routing
